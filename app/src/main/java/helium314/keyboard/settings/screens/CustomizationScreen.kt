@@ -48,7 +48,8 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
     SearchSettingsScreen(
         onClickBack = onClickBack,
         title = stringResource(R.string.customization_screen_title),
-        settings = emptyList()
+        settings = emptyList<Any?>(),
+        content = 
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(stringResource(R.string.keyboard_animations_title), style = MaterialTheme.typography.titleMedium)
@@ -62,7 +63,7 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
             SimpleChoice("Background type", Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, AnimatedBackgroundType.ALL)
             IntPref("Background speed (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
             IntPref("Background intensity (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
-            SwitchPreference(Setting(ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, R.string.reduce_motion_battery_saver), Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER)
+            SwitchPreference(Setting(ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, R.string.animated_background_reduce_motion_battery_saver), Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER)
 
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.per_app_profiles_title), style = MaterialTheme.typography.titleMedium)
@@ -78,7 +79,7 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
             GestureActionPref(R.string.gesture_border_bottom, Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)
 
             Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.macros_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.customization_macros_title), style = MaterialTheme.typography.titleMedium)
             Button(onClick = { ctx.startActivity(Intent(ctx, MacroPaletteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                 Text(stringResource(R.string.macros_summary))
             }
