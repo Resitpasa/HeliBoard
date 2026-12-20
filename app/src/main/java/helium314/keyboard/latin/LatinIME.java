@@ -73,6 +73,8 @@ import helium314.keyboard.latin.utils.BackgroundGatheringCache;
 import helium314.keyboard.latin.utils.RecapitalizeMode;
 import helium314.keyboard.latin.utils.StatsUtils;
 import helium314.keyboard.latin.utils.StatsUtilsManager;
+import helium314.keyboard.latin.utils.customization.CustomizationManager;
+import helium314.keyboard.latin.utils.customization.LatinImeBridge;
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.utils.SubtypeSettings;
 import helium314.keyboard.latin.utils.SubtypeState;
@@ -758,7 +760,7 @@ public class LatinIME extends InputMethodService implements
         super.onStartInput(editorInfo, restarting);
 
         if (editorInfo != null) {
-            CustomizationManager.setActivePackage(editorInfo.packageName);
+            CustomizationManager.INSTANCE.setActivePackage(editorInfo.packageName);
         }
         RichInputMethodSubtype subtypeForApp = editorInfo == null
             ? null
@@ -775,8 +777,8 @@ public class LatinIME extends InputMethodService implements
 
     void onStartInputViewInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInputView(editorInfo, restarting);
-        LatinImeBridge.attach(this);
-        if (editorInfo != null) CustomizationManager.setActivePackage(editorInfo.packageName);
+        LatinImeBridge.INSTANCE.attach(this);
+        if (editorInfo != null) CustomizationManager.INSTANCE.setActivePackage(editorInfo.packageName);
 
         setGestureDataGatheringMode(editorInfo, restarting);
 
@@ -949,7 +951,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
-        LatinImeBridge.detach(this);
+        LatinImeBridge.INSTANCE.detach(this);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
     }

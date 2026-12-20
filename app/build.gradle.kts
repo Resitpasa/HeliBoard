@@ -78,12 +78,29 @@ android {
         compose = true
     }
 
-    externalNativeBuild {
-        ndkBuild {
-            path = File("src/main/jni/Android.mk")
-        }
+    val ndkVer = "28.0.13004108"
+    val hostArch = System.getProperty("os.arch") ?: ""
+    val hostOs = (System.getProperty("os.name") ?: "").lowercase()
+    val forceNative = providers.gradleProperty("forceNativeBuild").orNull == "true"
+    val skipNative = providers.gradleProperty("skipNativeBuild").orNull == "true"
+    val sdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "${System.getProperty("user.home")}/android-sdk"
+    val isArm64Host = hostArch == "aarch64" || hostArch == "arm64"
+    val ndkPrebuiltMake = when {
+        hostOs.contains("mac") || hostOs.contains("darwin") -> file("$sdkDir/ndk/$ndkVer/prebuilt/darwin-x86_64/bin/make")
+        isArm64Host -> file("$sdkDir/ndk/$ndkVer/prebuilt/linux-aarch64/bin/make")
+        else -> file("$sdkDir/ndk/$ndkVer/prebuilt/linux-x86_64/bin/make")
     }
-    ndkVersion = "28.0.13004108"
+    val canBuildNative = !skipNative && (forceNative || ndkPrebuiltMake.exists())
+    if (canBuildNative) {
+        externalNativeBuild {
+            ndkBuild {
+                path = File("src/main/jni/Android.mk")
+            }
+        }
+    } else {
+        println("NOTE: Skipping external native build (host=$hostArch os=$hostOs, ndkPrebuilt=${ndkPrebuiltMake.path}, exists=${ndkPrebuiltMake.exists()}, forceNative=$forceNative). Native libs will not be built on this host.")
+    }
+    ndkVersion = ndkVer
 
     packaging {
         jniLibs {
