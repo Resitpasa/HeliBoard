@@ -88,7 +88,6 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
             SwitchPreference(Setting(ctx, Settings.PREF_AI_ENABLED, R.string.ai_enabled, R.string.ai_enabled_summary), Defaults.PREF_AI_ENABLED)
             AiSettingsEditor()
         }
-        }
     }
 }
 
@@ -114,7 +113,6 @@ private fun SimpleChoice(label: String, key: String, def: String, options: List<
                 if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(8)) }
                 else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(8)) }
             }
-        }
     }
 }
 
