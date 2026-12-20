@@ -52,26 +52,41 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
         content = {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                 Text(stringResource(R.string.keyboard_animations_title), style = MaterialTheme.typography.titleMedium)
-                SwitchPreference(Setting(ctx, Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, R.string.keyboard_animations_title, R.string.keyboard_animations_summary), Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)
+                Setting(
+                    ctx, Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
+                    R.string.keyboard_animations_title, R.string.keyboard_animations_summary
+                ) { SwitchPreference(it, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED) }.Preference()
                 SimpleChoice("Key press animation", Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, KeyAnimationStyle.ALL)
                 IntPref("Intensity (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
                 IntPref("Speed (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
 
                 Spacer(Modifier.height(8.dp))
-                SwitchPreference(Setting(ctx, Settings.PREF_ANIMATED_BACKGROUND_ENABLED, R.string.animated_background_title, R.string.animated_background_summary), Defaults.PREF_ANIMATED_BACKGROUND_ENABLED)
+                Setting(
+                    ctx, Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
+                    R.string.animated_background_title, R.string.animated_background_summary
+                ) { SwitchPreference(it, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED) }.Preference()
                 SimpleChoice("Background type", Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, AnimatedBackgroundType.ALL)
                 IntPref("Background speed (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
                 IntPref("Background intensity (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
-                SwitchPreference(Setting(ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, R.string.animated_background_reduce_motion_battery_saver), Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER)
+                Setting(
+                    ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+                    R.string.animated_background_reduce_motion_battery_saver
+                ) { SwitchPreference(it, Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER) }.Preference()
 
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.per_app_profiles_title), style = MaterialTheme.typography.titleMedium)
-                SwitchPreference(Setting(ctx, Settings.PREF_PER_APP_PROFILES_ENABLED, R.string.per_app_profiles_title, R.string.per_app_profiles_summary), Defaults.PREF_PER_APP_PROFILES_ENABLED)
+                Setting(
+                    ctx, Settings.PREF_PER_APP_PROFILES_ENABLED,
+                    R.string.per_app_profiles_title, R.string.per_app_profiles_summary
+                ) { SwitchPreference(it, Defaults.PREF_PER_APP_PROFILES_ENABLED) }.Preference()
                 PerAppProfilesEditor()
 
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.custom_gestures_title), style = MaterialTheme.typography.titleMedium)
-                SwitchPreference(Setting(ctx, Settings.PREF_CUSTOM_GESTURES_ENABLED, R.string.custom_gestures_title, R.string.custom_gestures_summary), Defaults.PREF_CUSTOM_GESTURES_ENABLED)
+                Setting(
+                    ctx, Settings.PREF_CUSTOM_GESTURES_ENABLED,
+                    R.string.custom_gestures_title, R.string.custom_gestures_summary
+                ) { SwitchPreference(it, Defaults.PREF_CUSTOM_GESTURES_ENABLED) }.Preference()
                 GestureActionPref(R.string.gesture_border_left, Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)
                 GestureActionPref(R.string.gesture_border_right, Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)
                 GestureActionPref(R.string.gesture_border_top, Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)
@@ -85,7 +100,10 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
 
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.ai_settings_title), style = MaterialTheme.typography.titleMedium)
-                SwitchPreference(Setting(ctx, Settings.PREF_AI_ENABLED, R.string.ai_enabled, R.string.ai_enabled_summary), Defaults.PREF_AI_ENABLED)
+                Setting(
+                    ctx, Settings.PREF_AI_ENABLED,
+                    R.string.ai_enabled, R.string.ai_enabled_summary
+                ) { SwitchPreference(it, Defaults.PREF_AI_ENABLED) }.Preference()
                 AiSettingsEditor()
             }
         }
@@ -137,11 +155,10 @@ private fun IntPref(label: String, key: String, def: Int) {
 
 @Composable
 private fun GestureActionPref(labelRes: Int, key: String, def: String) {
-    ListPreference(
-        Setting(LocalContext.current, key, labelRes),
-        GestureAction.ALL.map { it to it },
-        def, content = {}
-    )
+    val ctx = LocalContext.current
+    Setting(ctx, key, labelRes) { setting ->
+        ListPreference(setting, GestureAction.ALL.map { it to it }, def)
+    }.Preference()
 }
 
 @Composable

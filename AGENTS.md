@@ -113,11 +113,13 @@ Implement autonomously (no permission prompts), fix issues until working, and ke
   - Verified `.github/workflows/build-apk.yml` exists (push + workflow_dispatch, debug APK artifact upload).
 
 ## Verification status
-- Attempted `./gradlew --version` / build check, but environment has no Java (`JAVA_HOME not set`, no `java` command), so Gradle build could not be executed here.
-- Performed static inspection and fixed obvious issues found during pass (SecureKeyStore method mismatch, duplicate import in `MainKeyboardView`, `KeyboardView` lifecycle hook formatting).
+- Fixed `:app:compileDebugKotlin` errors in `CustomizationScreen.kt`: every `Setting(...)` now supplies the mandatory `content` composable lambda; invalid `content = {}` on `ListPreference` removed; rendered via `Setting.Preference()` inside the custom `SearchSettingsScreen` content column.
+- Installed JDK 17 + Android SDK 37 locally and ran `./gradlew :app:compileDebugKotlin -Pandroid.aapt2FromMavenOverride=.../usr/bin/aapt2` successfully (Termux aarch64 requires the local AAPT2 override; AGP's bundled linux AAPT2 is not runnable here). Only pre-existing deprecation warnings remain.
+- Performed static inspection and fixed obvious issues found during earlier passes (SecureKeyStore method mismatch, duplicate import in `MainKeyboardView`, `KeyboardView` lifecycle hook formatting).
+- Changes committed locally; push was skipped at user's direction because no GitHub credentials are configured in this environment.
 
 ## Remaining risks / follow-ups
-- Run `./gradlew :app:assembleDebug` in a Java/Android SDK environment (CI workflow should cover this) and fix any compile issues.
+- Run `./gradlew :app:assembleDebug` in a standard Java/Android SDK environment (CI workflow should cover this) and fix any compile issues.
 - Per-app profile switching currently applies via effective settings/theme lookup; may need explicit keyboard/theme reload trigger on package change for immediate visual update in all cases.
 - Animated "image/GIF loop" background currently uses safe gradient fallback in controller; full GIF decoding/playback can be added later if desired.
 - Macro UI supports text templates; advanced multi-step macro editor/actions can be expanded.
