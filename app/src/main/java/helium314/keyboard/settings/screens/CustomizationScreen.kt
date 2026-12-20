@@ -49,8 +49,7 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
         onClickBack = onClickBack,
         title = stringResource(R.string.customization_screen_title),
         settings = emptyList<Any?>(),
-        content = 
-    ) {
+        content = {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text(stringResource(R.string.keyboard_animations_title), style = MaterialTheme.typography.titleMedium)
             SwitchPreference(Setting(ctx, Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, R.string.keyboard_animations_title, R.string.keyboard_animations_summary), Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)
