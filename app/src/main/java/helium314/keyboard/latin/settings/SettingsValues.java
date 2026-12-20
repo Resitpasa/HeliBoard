@@ -159,6 +159,30 @@ public class SettingsValues {
     public final boolean mIncognitoModeEnabled;
     public final boolean mLongPressSymbolsForNumpad;
 
+    // Customization / animations / profiles / gestures / AI
+    public final boolean mKeyboardAnimationsEnabled;
+    public final String mKeyPressAnimationStyle;
+    public final int mKeyPressAnimationIntensity;
+    public final int mKeyPressAnimationSpeed;
+    public final boolean mAnimatedBackgroundEnabled;
+    public final String mAnimatedBackgroundType;
+    public final int mAnimatedBackgroundSpeed;
+    public final int mAnimatedBackgroundIntensity;
+    public final String mAnimatedBackgroundUri;
+    public final boolean mAnimatedBackgroundReduceMotionBatterySaver;
+    public final boolean mPerAppProfilesEnabled;
+    public final boolean mCustomGesturesEnabled;
+    public final String mGestureActionBorderLeft;
+    public final String mGestureActionBorderRight;
+    public final String mGestureActionBorderTop;
+    public final String mGestureActionBorderBottom;
+    public final boolean mAiEnabled;
+    public final String mAiApiUrl;
+    public final String mAiModel;
+    public final float mAiTemperature;
+    public final int mAiMaxTokens;
+    public final String mAiSystemPrompt;
+
     // From the input box
     @NonNull
     public final InputAttributes mInputAttributes;
@@ -321,6 +345,31 @@ public class SettingsValues {
         mBottomPaddingScale = mIsFloatingKeyboard ? 0f : Settings.readBottomPaddingScale(prefs, isLandscape, isFolded);
         mSidePaddingScale = Settings.readSidePaddingScale(prefs, isLandscape, mIsSplitKeyboardEnabled, isFolded);
         mLongPressSymbolsForNumpad = prefs.getBoolean(Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD, Defaults.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD);
+
+        // Customization / animations / profiles / gestures / AI
+        mKeyboardAnimationsEnabled = prefs.getBoolean(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED);
+        mKeyPressAnimationStyle = prefs.getString(Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE);
+        mKeyPressAnimationIntensity = prefs.getInt(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY);
+        mKeyPressAnimationSpeed = prefs.getInt(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED);
+        mAnimatedBackgroundEnabled = prefs.getBoolean(Settings.PREF_ANIMATED_BACKGROUND_ENABLED, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED);
+        mAnimatedBackgroundType = prefs.getString(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE);
+        mAnimatedBackgroundSpeed = prefs.getInt(Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED);
+        mAnimatedBackgroundIntensity = prefs.getInt(Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY);
+        mAnimatedBackgroundUri = prefs.getString(Settings.PREF_ANIMATED_BACKGROUND_URI, Defaults.PREF_ANIMATED_BACKGROUND_URI);
+        mAnimatedBackgroundReduceMotionBatterySaver = prefs.getBoolean(Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER);
+        mPerAppProfilesEnabled = prefs.getBoolean(Settings.PREF_PER_APP_PROFILES_ENABLED, Defaults.PREF_PER_APP_PROFILES_ENABLED);
+        mCustomGesturesEnabled = prefs.getBoolean(Settings.PREF_CUSTOM_GESTURES_ENABLED, Defaults.PREF_CUSTOM_GESTURES_ENABLED);
+        mGestureActionBorderLeft = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT);
+        mGestureActionBorderRight = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT);
+        mGestureActionBorderTop = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP);
+        mGestureActionBorderBottom = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM);
+        mAiEnabled = prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED);
+        mAiApiUrl = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL);
+        mAiModel = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL);
+        mAiTemperature = prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE);
+        mAiMaxTokens = prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS);
+        mAiSystemPrompt = prefs.getString(Settings.PREF_AI_SYSTEM_PROMPT, Defaults.PREF_AI_SYSTEM_PROMPT);
+
         mAutoShowToolbar = mToolbarMode == ToolbarMode.EXPANDABLE && prefs.getBoolean(Settings.PREF_AUTO_SHOW_TOOLBAR, Defaults.PREF_AUTO_SHOW_TOOLBAR);
         mAutoHideToolbar = mSuggestionsEnabled && prefs.getBoolean(Settings.PREF_AUTO_HIDE_TOOLBAR, Defaults.PREF_AUTO_HIDE_TOOLBAR);
         mAlphaAfterEmojiInEmojiView = prefs.getBoolean(Settings.PREF_ABC_AFTER_EMOJI, Defaults.PREF_ABC_AFTER_EMOJI);

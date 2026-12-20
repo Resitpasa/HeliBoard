@@ -1,0 +1,172 @@
+package helium314.keyboard.latin.ai
+
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.R
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
+import helium314.keyboard.latin.utils.Theme
+import helium314.keyboard.latin.utils.customization.LatinImeBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class AiAssistantActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val input = LatinImeBridge.getSelectedOrContextText()
+        setContent {
+            Theme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    AiPanel(
+                        initialInput = input,
+                        onClose = { finish() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private enum class AiAction(val labelRes: Int, val prompt: String) {
+    PROOFREAD(R.string.ai_action_proofread, "Proofread and correct the following text. Keep meaning and language. Return only the corrected text."),
+    SUMMARIZE(R.string.ai_action_summarize, "Summarize the following text clearly and concisely. Return only the summary."),
+    TONE(R.string.ai_action_tone, "Rewrite the following text in a more professional and friendly tone. Return only the rewritten text."),
+    TRANSLATE(R.string.ai_action_translate, "Translate the following text to English. If it is already English, translate to Turkish. Return only the translation."),
+    CUSTOM(R.string.ai_action_custom, "")
+}
+
+@Composable
+private fun AiPanel(initialInput: String, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { DeviceProtectedUtils.getSharedPreferences(context) }
+    var inputText by remember { mutableStateOf(initialInput) }
+    var customPrompt by remember { mutableStateOf(prefs.getString(Settings.PREF_AI_SYSTEM_PROMPT, Defaults.PREF_AI_SYSTEM_PROMPT) ?: "") }
+    var selectedAction by remember { mutableStateOf(AiAction.PROOFREAD) }
+    var output by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun runAction() {
+        val action = selectedAction
+        val prompt = if (action == AiAction.CUSTOM) customPrompt.ifBlank { "Improve the following text." } else action.prompt
+        loading = true
+        error = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { AiAssistantClient.run(context, prompt, inputText) }
+            loading = false
+            if (res.ok) output = res.text else error = res.error ?: context.getString(R.string.ai_error_generic)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (inputText.isBlank()) error = context.getString(R.string.ai_input_empty)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("HeliBoard AI", style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = inputText,
+            onValueChange = { inputText = it },
+            label = { Text("Input") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3,
+            maxLines = 6
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ActionChip("Fix", selectedAction == AiAction.PROOFREAD) { selectedAction = AiAction.PROOFREAD }
+            ActionChip("Sum", selectedAction == AiAction.SUMMARIZE) { selectedAction = AiAction.SUMMARIZE }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ActionChip("Tone", selectedAction == AiAction.TONE) { selectedAction = AiAction.TONE }
+            ActionChip("Tr", selectedAction == AiAction.TRANSLATE) { selectedAction = AiAction.TRANSLATE }
+            ActionChip("Custom", selectedAction == AiAction.CUSTOM) { selectedAction = AiAction.CUSTOM }
+        }
+        if (selectedAction == AiAction.CUSTOM) {
+            OutlinedTextField(
+                value = customPrompt,
+                onValueChange = { customPrompt = it },
+                label = { Text(stringResource(R.string.ai_action_custom)) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { runAction() }, enabled = !loading && inputText.isNotBlank()) {
+                Text(if (output.isBlank()) "Run" else stringResource(R.string.ai_regenerate))
+            }
+            OutlinedButton(onClick = onClose) { Text(stringResource(R.string.ai_cancel)) }
+        }
+        if (loading) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator()
+                Text("Processing...")
+            }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (output.isNotBlank()) {
+            Text(stringResource(R.string.ai_preview), style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = output,
+                onValueChange = { output = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 10
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    LatinImeBridge.replaceSelectedOrInsert(output)
+                    onClose()
+                }) { Text(stringResource(R.string.ai_apply)) }
+                OutlinedButton(onClick = {
+                    LatinImeBridge.copyToClipboard("AI result", output)
+                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.ai_copy)) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ActionChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (selected) Button(onClick = onClick) { Text(label) }
+    else OutlinedButton(onClick = onClick) { Text(label) }
+}

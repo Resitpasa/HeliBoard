@@ -757,6 +757,9 @@ public class LatinIME extends InputMethodService implements
     private void onStartInputInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInput(editorInfo, restarting);
 
+        if (editorInfo != null) {
+            CustomizationManager.setActivePackage(editorInfo.packageName);
+        }
         RichInputMethodSubtype subtypeForApp = editorInfo == null
             ? null
             : mSettings.getSubtypeForApp(editorInfo.packageName);
@@ -772,6 +775,8 @@ public class LatinIME extends InputMethodService implements
 
     void onStartInputViewInternal(EditorInfo editorInfo, boolean restarting) {
         super.onStartInputView(editorInfo, restarting);
+        LatinImeBridge.attach(this);
+        if (editorInfo != null) CustomizationManager.setActivePackage(editorInfo.packageName);
 
         setGestureDataGatheringMode(editorInfo, restarting);
 
@@ -944,6 +949,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        LatinImeBridge.detach(this);
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
     }

@@ -135,10 +135,11 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             val prefs = context.prefs()
             val isNight = SettingsActivity.forceNight
                 ?: (ResourceUtils.isNight(context.resources) && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT))
+            val profile = helium314.keyboard.latin.utils.customization.CustomizationManager.activeProfile(context)
             val themeName = SettingsActivity.forceTheme ?: if (isNight)
-                prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
+                (profile?.themeColorsNight ?: prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT))
             else
-                prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+                (profile?.themeColors ?: prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS))
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
             return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)

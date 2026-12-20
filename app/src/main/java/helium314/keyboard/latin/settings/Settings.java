@@ -200,6 +200,38 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_SPELLCHECK_SUGGEST = "spellcheck_suggest";
     public static final String PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD = "only_toolbar_with_hw_keyboard";
 
+    // Customization: animations / per-app profiles / gestures / AI / macros
+    public static final String PREF_KEYBOARD_ANIMATIONS_ENABLED = "keyboard_animations_enabled";
+    public static final String PREF_KEY_PRESS_ANIMATION_STYLE = "key_press_animation_style";
+    public static final String PREF_KEY_PRESS_ANIMATION_INTENSITY = "key_press_animation_intensity";
+    public static final String PREF_KEY_PRESS_ANIMATION_SPEED = "key_press_animation_speed";
+    public static final String PREF_ANIMATED_BACKGROUND_ENABLED = "animated_background_enabled";
+    public static final String PREF_ANIMATED_BACKGROUND_TYPE = "animated_background_type";
+    public static final String PREF_ANIMATED_BACKGROUND_SPEED = "animated_background_speed";
+    public static final String PREF_ANIMATED_BACKGROUND_INTENSITY = "animated_background_intensity";
+    public static final String PREF_ANIMATED_BACKGROUND_URI = "animated_background_uri";
+    public static final String PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER = "animated_background_reduce_motion_battery_saver";
+
+    public static final String PREF_PER_APP_PROFILES_ENABLED = "per_app_profiles_enabled";
+    public static final String PREF_PER_APP_PROFILES_JSON = "per_app_profiles_json";
+
+    public static final String PREF_CUSTOM_GESTURES_ENABLED = "custom_gestures_enabled";
+    public static final String PREF_GESTURE_ACTION_BORDER_LEFT = "gesture_action_border_left";
+    public static final String PREF_GESTURE_ACTION_BORDER_RIGHT = "gesture_action_border_right";
+    public static final String PREF_GESTURE_ACTION_BORDER_TOP = "gesture_action_border_top";
+    public static final String PREF_GESTURE_ACTION_BORDER_BOTTOM = "gesture_action_border_bottom";
+
+    public static final String PREF_AI_ENABLED = "ai_enabled";
+    public static final String PREF_AI_API_URL = "ai_api_url";
+    public static final String PREF_AI_MODEL = "ai_model";
+    public static final String PREF_AI_API_KEY_ALIAS = "ai_api_key_alias";
+    public static final String PREF_AI_SYSTEM_PROMPT = "ai_system_prompt";
+    public static final String PREF_AI_TEMPERATURE = "ai_temperature";
+    public static final String PREF_AI_MAX_TOKENS = "ai_max_tokens";
+    public static final String PREF_AI_LAST_PROMPT_TEMPLATE = "ai_last_prompt_template";
+
+    public static final String PREF_MACROS_JSON = "macros_json";
+
     // Emoji
     public static final String PREF_EMOJI_MAX_SDK = "emoji_max_sdk";
     public static final String PREF_RECENT_EMOJIS = "recent_emojis";

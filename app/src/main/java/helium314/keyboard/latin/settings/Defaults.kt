@@ -201,4 +201,36 @@ object Defaults {
     const val PREF_SAVE_SUBTYPE_PER_APP = false
     const val PREF_SPELLCHECK_SUGGEST = true
     const val PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD = false
+
+    // --- Custom additions (animations / per-app profiles / gestures / AI / macros) ---
+    const val PREF_KEYBOARD_ANIMATIONS_ENABLED = true
+    const val PREF_KEY_PRESS_ANIMATION_STYLE = "ripple" // ripple, neon_glow, scale_bounce, fade_wave, wave
+    const val PREF_KEY_PRESS_ANIMATION_INTENSITY = 60 // 0..100
+    const val PREF_KEY_PRESS_ANIMATION_SPEED = 50 // 0..100
+    const val PREF_ANIMATED_BACKGROUND_ENABLED = false
+    const val PREF_ANIMATED_BACKGROUND_TYPE = "gradient" // gradient, particles, image_loop
+    const val PREF_ANIMATED_BACKGROUND_SPEED = 40 // 0..100
+    const val PREF_ANIMATED_BACKGROUND_INTENSITY = 40 // 0..100
+    const val PREF_ANIMATED_BACKGROUND_URI = ""
+    const val PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER = true
+
+    const val PREF_PER_APP_PROFILES_ENABLED = false
+    const val PREF_PER_APP_PROFILES_JSON = "[]"
+
+    const val PREF_CUSTOM_GESTURES_ENABLED = false
+    const val PREF_GESTURE_ACTION_BORDER_LEFT = "none"
+    const val PREF_GESTURE_ACTION_BORDER_RIGHT = "none"
+    const val PREF_GESTURE_ACTION_BORDER_TOP = "none"
+    const val PREF_GESTURE_ACTION_BORDER_BOTTOM = "none"
+
+    const val PREF_AI_ENABLED = false
+    const val PREF_AI_API_URL = "https://api.openai.com/v1/chat/completions"
+    const val PREF_AI_MODEL = "gpt-4o-mini"
+    const val PREF_AI_API_KEY_ALIAS = "heliboard_ai_api_key"
+    const val PREF_AI_SYSTEM_PROMPT = "You are a helpful writing assistant."
+    const val PREF_AI_TEMPERATURE = 0.4f
+    const val PREF_AI_MAX_TOKENS = 512
+    const val PREF_AI_LAST_PROMPT_TEMPLATE = "proofread"
+
+    const val PREF_MACROS_JSON = "[]"
 }

@@ -53,12 +53,17 @@ import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.settings.DebugSettings;
 import helium314.keyboard.latin.settings.Defaults;
+
+
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.suggestions.SuggestedWords;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.Log;
 import helium314.keyboard.latin.utils.TypefaceUtils;
+import helium314.keyboard.latin.utils.customization.CustomizationManager;
+import helium314.keyboard.latin.utils.customization.GestureAction;
+import helium314.keyboard.latin.utils.DeviceProtectedUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -125,6 +130,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private final int mLanguageOnSpacebarHorizontalMargin;
 
     private MainKeyboardAccessibilityDelegate mAccessibilityDelegate;
+
+    // Custom edge gesture detection
+    private int mEdgeDownX;
+    private int mEdgeDownY;
+    private long mEdgeDownTime;
+    private String mEdgeCandidateAction;
 
     public MainKeyboardView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.mainKeyboardViewStyle);
@@ -361,6 +372,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void onKeyPressed(@NonNull final Key key, final boolean withPreview) {
         key.onPressed();
         invalidateKey(key);
+        mAnimationController.onKeyPressed(key);
 
         final Keyboard keyboard = getKeyboard();
         if (keyboard == null) {
@@ -606,8 +618,89 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 && PointerTracker.getActivePointerTrackerCount() == 1) {
             return true;
         }
+        if (handleCustomEdgeGesture(event)) return true;
         tracker.processMotionEvent(event, mKeyDetector);
         return true;
+    }
+
+    private boolean handleCustomEdgeGesture(final MotionEvent event) {
+        final android.content.SharedPreferences prefs = DeviceProtectedUtils.getSharedPreferences(getContext());
+        if (!prefs.getBoolean(Settings.PREF_CUSTOM_GESTURES_ENABLED, Defaults.PREF_CUSTOM_GESTURES_ENABLED)) return false;
+        final int action = event.getActionMasked();
+        final int idx = event.getActionIndex();
+        final int x = (int) event.getX(idx);
+        final int y = (int) event.getY(idx);
+        final int w = getWidth();
+        final int h = getHeight();
+        final int edge = Math.max(24, Math.min(Math.min(w, h) / 8, dpToPx(28)));
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+            mEdgeDownX = x; mEdgeDownY = y; mEdgeDownTime = event.getEventTime();
+            mEdgeCandidateAction = null;
+            final String left = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT);
+            final String right = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT);
+            final String top = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP);
+            final String bottom = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM);
+            if (x <= edge && !GestureAction.NONE.equals(left)) mEdgeCandidateAction = left;
+            else if (x >= w - edge && !GestureAction.NONE.equals(right)) mEdgeCandidateAction = right;
+            else if (y <= edge && !GestureAction.NONE.equals(top)) mEdgeCandidateAction = top;
+            else if (y >= h - edge && !GestureAction.NONE.equals(bottom)) mEdgeCandidateAction = bottom;
+            return false; // still let normal processing start; we'll consume on up if gesture detected
+        }
+        if (mEdgeCandidateAction == null) return false;
+        if (action == MotionEvent.ACTION_MOVE) {
+            // if movement is too small/ambiguous, keep waiting; do not consume
+            return false;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            final int dx = x - mEdgeDownX;
+            final int dy = y - mEdgeDownY;
+            final int adx = Math.abs(dx);
+            final int ady = Math.abs(dy);
+            final int minSwipe = dpToPx(48);
+            final long dt = event.getEventTime() - mEdgeDownTime;
+            String actionName = mEdgeCandidateAction;
+            mEdgeCandidateAction = null;
+            if (dt > 900) return false;
+            boolean triggered = false;
+            if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)) && mEdgeDownX <= edge)
+                triggered = dx > minSwipe && adx > ady;
+            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)) && mEdgeDownX >= w - edge)
+                triggered = dx < -minSwipe && adx > ady;
+            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)) && mEdgeDownY <= edge)
+                triggered = dy > minSwipe && ady > adx;
+            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)) && mEdgeDownY >= h - edge)
+                triggered = dy < -minSwipe && ady > adx;
+            if (triggered) {
+                dispatchGestureAction(actionName);
+                cancelAllOngoingEvents();
+                return true;
+            }
+        }
+        if (action == MotionEvent.ACTION_CANCEL) mEdgeCandidateAction = null;
+        return false;
+    }
+
+    private int dpToPx(int dp) {
+        return (int) (dp * getResources().getDisplayMetrics().density);
+    }
+
+    private void dispatchGestureAction(final String action) {
+        if (action == null || GestureAction.NONE.equals(action)) return;
+        switch (action) {
+            case GestureAction.CURSOR_LEFT -> mKeyboardActionListener.onCodeInput(KeyCode.ARROW_LEFT, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.CURSOR_RIGHT -> mKeyboardActionListener.onCodeInput(KeyCode.ARROW_RIGHT, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.CURSOR_UP -> mKeyboardActionListener.onCodeInput(KeyCode.ARROW_UP, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.CURSOR_DOWN -> mKeyboardActionListener.onCodeInput(KeyCode.ARROW_DOWN, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.SELECT_ALL -> mKeyboardActionListener.onCodeInput(KeyCode.CLIPBOARD_SELECT_ALL, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.UNDO -> mKeyboardActionListener.onCodeInput(KeyCode.UNDO, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.REDO -> mKeyboardActionListener.onCodeInput(KeyCode.REDO, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.OPEN_CLIPBOARD -> mKeyboardActionListener.onCodeInput(KeyCode.CLIPBOARD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.OPEN_AI -> mKeyboardActionListener.onCodeInput(KeyCode.AI_ASSISTANT, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.DELETE_WORD -> mKeyboardActionListener.onCodeInput(KeyCode.DELETE_WORD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.HOME -> mKeyboardActionListener.onCodeInput(KeyCode.MOVE_START_OF_LINE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            case GestureAction.END -> mKeyboardActionListener.onCodeInput(KeyCode.MOVE_END_OF_LINE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            default -> { }
+        }
     }
 
     public void cancelAllOngoingEvents() {

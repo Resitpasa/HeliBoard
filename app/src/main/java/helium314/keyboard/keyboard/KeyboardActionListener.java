@@ -110,6 +110,7 @@ public interface KeyboardActionListener {
      * @return true if the request has been consumed, false otherwise.
      */
     boolean onCustomRequest(CustomAction request);
+    default void onEdgeSwipe(String action, int x, int y) {}
 
     /**
      * Called when the user performs a horizontal or vertical swipe gesture

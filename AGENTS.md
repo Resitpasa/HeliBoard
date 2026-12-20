@@ -1,0 +1,123 @@
+# AGENTS.md - HeliBoard custom work log
+
+This file is the persistent memory for OpenCode/agent work on this fork.
+Update this file whenever architectural decisions are made, files are added/changed, or next steps change.
+
+## Project summary
+- Repo: HeliBoard (AOSP/OpenBoard-based Android keyboard)
+- Root: `/data/data/com.termux/files/home/HeliBoard`
+- Package: `helium314.keyboard.latin`
+- Build: Gradle Kotlin DSL (`app/build.gradle.kts`), minSdk 21, targetSdk/compileSdk 37, Java/Kotlin 17
+- Main IME service: `app/src/main/java/helium314/keyboard/latin/LatinIME.java`
+- Settings UI: Jetpack Compose under `app/src/main/java/helium314/keyboard/settings/`
+- Keyboard view/rendering: `app/src/main/java/helium314/keyboard/keyboard/`
+
+## User-requested scope (2026-12-20)
+Implement autonomously (no permission prompts), fix issues until working, and keep this memory updated.
+
+1. Advanced customizations / animated keyboard engine:
+   - User-created animated keyboard themes.
+   - Animated gradient / particle / glow / looped visual/GIF-like background support (performance/battery friendly, toggle + speed/intensity).
+   - Advanced key press animations (ripple, neon glow, scale bounce, fade wave, wave etc.) with speed/intensity controls.
+   - Per-app profiles: auto-apply theme/animation/toolbar layout/shortcut set based on foreground app package.
+   - Smart Action Bar and macro/shortcut keys (text templates, date/time vars, multi-step quick actions), customizable buttons.
+   - Custom edge/swipe gestures: assign actions (cursor move, selection, undo/redo, clipboard, open AI menu, etc.) to swipe directions.
+
+2. Advanced AI assistant system:
+   - OpenAI-compatible custom API support (API URL, API key, model name), store API key securely.
+   - Quick AI panel from toolbar/shortcut: process selected text (or last sentence/paragraph) with proofread/summarize/tone/translate/custom prompt templates.
+   - Preview before applying (Apply / Regenerate / Copy / Cancel).
+   - Graceful error/status messages on network/API failures (no crashes).
+
+3. GitHub Actions APK build workflow:
+   - `.github/workflows/build-apk.yml` builds debug APK on push and workflow_dispatch and uploads artifact.
+
+## Working rules for future agents
+- Do not ask the user for confirmation; implement directly.
+- If build/syntax/conflict errors occur, debug and fix automatically.
+- Keep changes consistent with existing code style/architecture.
+- Record every major change and next step here.
+
+## Analysis notes (initial)
+- `LatinIME.java` is large and central; hook points for AI panel / per-app profile switching / gestures must be minimally invasive.
+- `Settings`/prefs are stored via `Settings` + shared prefs (`latin.App.prefs()` / `Settings.getValues()` patterns used across codebase).
+- Toolbar is customizable (`ToolbarSettings`, `ToolbarKeyStrings`, `keyboard.internal.keyboard_parser.floris.ToolbarKeyStrings.kt` / related). Need to locate actual implementation.
+- Theme/colors handled by `colors/` and keyboard view classes (`KeyboardView`, `MainKeyboardView`, `KeyboardActionListener` etc.).
+- No existing GitHub workflow `build-apk.yml` found (only issue templates in `.github/`).
+
+## TODO / progress tracker
+- [x] Create AGENTS.md
+- [ ] Analyze key classes (LatinIME, KeyboardView/MainKeyboardView, toolbar, Settings/prefs, colors)
+- [ ] Design & add settings/storage for animations, profiles, gestures, AI
+- [ ] Implement animation engine (background + key effects)
+- [ ] Implement per-app profiles
+- [ ] Implement Action Bar macros/custom actions
+- [ ] Implement custom gestures
+- [ ] Implement AI client + secure key storage + UI panel
+- [ ] Add workflow `.github/workflows/build-apk.yml`
+- [ ] Build/test and fix errors
+- [ ] Final AGENTS.md update
+
+
+## Progress update (autonomous implementation pass 1)
+- Created `.github/workflows/build-apk.yml` (push + workflow_dispatch, debug APK artifact).
+- Added customization foundation:
+  - `app/src/main/java/helium314/keyboard/latin/utils/customization/CustomizationModels.kt` (per-app profile, macro models, enums).
+  - `app/src/main/java/helium314/keyboard/latin/utils/customization/SecureKeyStore.kt` (AndroidKeyStore AES/GCM secret storage for AI API key).
+  - `app/src/main/java/helium314/keyboard/latin/utils/customization/CustomizationManager.kt` (profile/macro persistence, active package tracking, effective pref overrides, battery-saver animation gating).
+  - `app/src/main/java/helium314/keyboard/latin/utils/customization/LatinImeBridge.kt` (bridge for AI panel to read selected/context text and apply/copy result).
+- Added AI/macros:
+  - `app/src/main/java/helium314/keyboard/latin/ai/AiAssistantClient.kt` (OpenAI-compatible chat completions client, graceful errors).
+  - `app/src/main/java/helium314/keyboard/latin/ai/AiAssistantActivity.kt` (quick AI panel: proofread/summarize/tone/translate/custom, preview/apply/regenerate/copy/cancel).
+  - `app/src/main/java/helium314/keyboard/latin/ai/MacroPaletteActivity.kt` (macro list/add/delete/run with {date}/{time}/{datetime}/{clipboard} templates).
+- Toolbar/action integration:
+  - Added `KeyCode.AI_ASSISTANT` / `KeyCode.MACRO_PALETTE`.
+  - Added `ToolbarKey.AI` / `ToolbarKey.MACRO` and mappings in `ToolbarUtils.kt`.
+  - Added icons `ic_ai.xml`, `ic_macro.xml` and `KeyboardIconsSet.kt` mappings.
+  - `KeyboardActionListenerImpl.kt` launches AI/Macro activities for toolbar key codes.
+  - `ToolbarUtils.kt` now reads effective toolbar prefs via `CustomizationManager` (per-app toolbar override hook).
+- Settings/prefs plumbing:
+  - Added defaults in `Defaults.kt` and pref keys in `Settings.java` for animations/background/profiles/gestures/AI/macros.
+  - Added `SettingsValues` fields for new features.
+  - Added `INTERNET` permission and registered AI/Macro activities in manifest.
+  - `App.kt` initializes `CustomizationManager`; `LatinIME` tracks active package and attaches bridge.
+- Strings/resources updated (`strings.xml`) for new features/toolbar keys.
+
+## Remaining work (must complete)
+- Add customization settings UI screens (animations, per-app profiles, gestures, AI config incl. secure API key input, macro manager) and wire into nav/main/settings container.
+- Implement actual animated background rendering + key press animation effects in keyboard views.
+- Implement per-app profile runtime application (theme/animation/toolbar/shortcut set) on app package change.
+- Implement custom edge/swipe gesture detection and action dispatch.
+- Ensure AI panel uses selected text or last sentence/paragraph robustly and never crashes on API/network errors.
+- Build/test (`./gradlew :app:assembleDebug` or at least compile checks available in environment) and fix issues.
+- Update this AGENTS.md with final architecture/decisions and verification status.
+
+## Progress update (autonomous implementation pass 2)
+- Added settings UI + wiring:
+  - `app/src/main/java/helium314/keyboard/settings/screens/CustomizationScreen.kt` (animations/background controls, per-app profile editor, edge gesture action mapping, macro palette launcher, AI config with secure API key save/clear).
+  - Wired route/screen into `app/src/main/java/helium314/keyboard/settings/SettingsNavHost.kt` (`Customization` destination) and menu entry in `app/src/main/java/helium314/keyboard/settings/screens/MainSettingsScreen.kt`.
+- Animation engine/runtime hooks:
+  - `app/src/main/java/helium314/keyboard/keyboard/KeyboardView.java` now starts/stops `KeyboardAnimationController` on attach/visibility/detach (background/effects already drawn in onDraw path).
+  - `app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java` triggers key press animation hook (existing) and now handles custom edge gestures.
+- Per-app profiles:
+  - `app/src/main/java/helium314/keyboard/keyboard/KeyboardTheme.kt` applies active profile theme color overrides (`themeColors` / `themeColorsNight`).
+  - Existing `CustomizationManager` effective-pref helpers used for toolbar/animation/background values; LatinIME already tracks active package and attaches bridge.
+- Custom gestures:
+  - Implemented edge-swipe gesture detection/dispatch in `MainKeyboardView.java` (left/right/top/bottom actions configurable; supports cursor move/select/undo/redo/clipboard/AI/delete word/home/end).
+- AI/macros:
+  - Fixed `SecureKeyStore.kt` API (`setApiKey/getApiKey/clearApiKey`) used by settings screen; secure storage remains AndroidKeyStore AES/GCM based.
+  - Verified AI panel/client/macro activities present; AI client returns graceful errors for config/network/API failures.
+- Resources:
+  - Added missing customization settings strings in `app/src/main/res/values/strings.xml`.
+- Workflow:
+  - Verified `.github/workflows/build-apk.yml` exists (push + workflow_dispatch, debug APK artifact upload).
+
+## Verification status
+- Attempted `./gradlew --version` / build check, but environment has no Java (`JAVA_HOME not set`, no `java` command), so Gradle build could not be executed here.
+- Performed static inspection and fixed obvious issues found during pass (SecureKeyStore method mismatch, duplicate import in `MainKeyboardView`, `KeyboardView` lifecycle hook formatting).
+
+## Remaining risks / follow-ups
+- Run `./gradlew :app:assembleDebug` in a Java/Android SDK environment (CI workflow should cover this) and fix any compile issues.
+- Per-app profile switching currently applies via effective settings/theme lookup; may need explicit keyboard/theme reload trigger on package change for immediate visual update in all cases.
+- Animated "image/GIF loop" background currently uses safe gradient fallback in controller; full GIF decoding/playback can be added later if desired.
+- Macro UI supports text templates; advanced multi-step macro editor/actions can be expanded.

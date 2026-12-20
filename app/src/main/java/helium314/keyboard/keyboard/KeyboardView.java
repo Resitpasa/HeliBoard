@@ -98,6 +98,7 @@ public class KeyboardView extends View {
     @NonNull
     private final Paint mPaint = new Paint();
     private final Paint.FontMetrics mFontMetrics = new Paint.FontMetrics();
+    protected final KeyboardAnimationController mAnimationController = new KeyboardAnimationController(this);
 
     public KeyboardView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.keyboardViewStyle);
@@ -279,6 +280,7 @@ public class KeyboardView extends View {
     }
 
     private void onDrawKeyboard(@NonNull final Canvas canvas) {
+        mAnimationController.drawBackground(canvas, getWidth(), getHeight());
         final Keyboard keyboard = getKeyboard();
         if (keyboard == null) {
             return;
@@ -323,6 +325,7 @@ public class KeyboardView extends View {
             }
         }
 
+        mAnimationController.drawKeyEffects(canvas);
         mInvalidatedKeys.clear();
         mInvalidateAllKeys = false;
     }
@@ -626,7 +629,20 @@ public class KeyboardView extends View {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mAnimationController.onAttached();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull android.view.View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        mAnimationController.onVisibilityChanged(visibility == VISIBLE);
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        mAnimationController.onDetached();
         super.onDetachedFromWindow();
         freeOffscreenBuffer();
     }

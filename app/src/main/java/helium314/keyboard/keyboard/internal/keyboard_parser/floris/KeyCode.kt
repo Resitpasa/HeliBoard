@@ -184,6 +184,8 @@ object KeyCode {
     const val BACKGROUND_GATHERING =         -10052 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val BACKGROUND_GATHERING_TEMP_OFF =-10053 // will be useless after removal of gesture data gathering (keep for compatibility)
     const val DPAD =                      -10054
+    const val AI_ASSISTANT =              -10055
+    const val MACRO_PALETTE =             -10056
 
     // Valid in popups and for toolbar key long press only
     const val KEY_REPEAT =                -11000
