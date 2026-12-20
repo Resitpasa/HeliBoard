@@ -140,7 +140,7 @@ private fun GestureActionPref(labelRes: Int, key: String, def: String) {
     ListPreference(
         Setting(LocalContext.current, key, labelRes),
         GestureAction.ALL.map { it to it },
-        def
+        def, content = {}
     )
 }
 
