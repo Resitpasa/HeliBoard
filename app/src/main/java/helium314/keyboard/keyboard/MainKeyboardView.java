@@ -131,11 +131,13 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     private MainKeyboardAccessibilityDelegate mAccessibilityDelegate;
 
-    // Custom edge gesture detection
+    // Custom edge gesture detection. A plain tap (including the space key) is never consumed.
     private int mEdgeDownX;
     private int mEdgeDownY;
+    private int mEdgeDownPointerId = -1;
     private long mEdgeDownTime;
     private String mEdgeCandidateAction;
+    private String mEdgeDownPrefKey;
 
     public MainKeyboardView(final Context context, final AttributeSet attrs) {
         this(context, attrs, R.attr.mainKeyboardViewStyle);
@@ -628,55 +630,71 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (!prefs.getBoolean(Settings.PREF_CUSTOM_GESTURES_ENABLED, Defaults.PREF_CUSTOM_GESTURES_ENABLED)) return false;
         final int action = event.getActionMasked();
         final int idx = event.getActionIndex();
-        final int x = (int) event.getX(idx);
-        final int y = (int) event.getY(idx);
-        final int w = getWidth();
-        final int h = getHeight();
-        final int edge = Math.max(24, Math.min(Math.min(w, h) / 8, dpToPx(28)));
+        final int pointerId = event.getPointerId(idx);
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-            mEdgeDownX = x; mEdgeDownY = y; mEdgeDownTime = event.getEventTime();
-            mEdgeCandidateAction = null;
+            resetEdgeGesture();
+            mEdgeDownX = (int) event.getX(idx);
+            mEdgeDownY = (int) event.getY(idx);
+            mEdgeDownPointerId = pointerId;
+            mEdgeDownTime = event.getEventTime();
+            final int w = getWidth();
+            final int h = getHeight();
+            final int edge = Math.max(24, Math.min(Math.min(w, h) / 8, dpToPx(28)));
             final String left = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT);
             final String right = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT);
             final String top = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP);
             final String bottom = prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM);
-            if (x <= edge && !GestureAction.NONE.equals(left)) mEdgeCandidateAction = left;
-            else if (x >= w - edge && !GestureAction.NONE.equals(right)) mEdgeCandidateAction = right;
-            else if (y <= edge && !GestureAction.NONE.equals(top)) mEdgeCandidateAction = top;
-            else if (y >= h - edge && !GestureAction.NONE.equals(bottom)) mEdgeCandidateAction = bottom;
-            return false; // still let normal processing start; we'll consume on up if gesture detected
+            // Remember the border itself, not the action: two borders may have the same action.
+            if (mEdgeDownX <= edge && !GestureAction.NONE.equals(left)) {
+                mEdgeDownPrefKey = Settings.PREF_GESTURE_ACTION_BORDER_LEFT;
+                mEdgeCandidateAction = left;
+            } else if (mEdgeDownX >= w - edge && !GestureAction.NONE.equals(right)) {
+                mEdgeDownPrefKey = Settings.PREF_GESTURE_ACTION_BORDER_RIGHT;
+                mEdgeCandidateAction = right;
+            } else if (mEdgeDownY <= edge && !GestureAction.NONE.equals(top)) {
+                mEdgeDownPrefKey = Settings.PREF_GESTURE_ACTION_BORDER_TOP;
+                mEdgeCandidateAction = top;
+            } else if (mEdgeDownY >= h - edge && !GestureAction.NONE.equals(bottom)) {
+                mEdgeDownPrefKey = Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM;
+                mEdgeCandidateAction = bottom;
+            }
+            return false; // normal key processing must still see the down event
         }
-        if (mEdgeCandidateAction == null) return false;
-        if (action == MotionEvent.ACTION_MOVE) {
-            // if movement is too small/ambiguous, keep waiting; do not consume
+        if (mEdgeCandidateAction == null || pointerId != mEdgeDownPointerId) return false;
+        if (action == MotionEvent.ACTION_CANCEL) {
+            resetEdgeGesture();
             return false;
         }
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
-            final int dx = x - mEdgeDownX;
-            final int dy = y - mEdgeDownY;
-            final int adx = Math.abs(dx);
-            final int ady = Math.abs(dy);
-            final int minSwipe = dpToPx(48);
-            final long dt = event.getEventTime() - mEdgeDownTime;
-            String actionName = mEdgeCandidateAction;
-            mEdgeCandidateAction = null;
-            if (dt > 900) return false;
-            boolean triggered = false;
-            if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)) && mEdgeDownX <= edge)
-                triggered = dx > minSwipe && adx > ady;
-            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)) && mEdgeDownX >= w - edge)
-                triggered = dx < -minSwipe && adx > ady;
-            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)) && mEdgeDownY <= edge)
-                triggered = dy > minSwipe && ady > adx;
-            else if (actionName.equals(prefs.getString(Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)) && mEdgeDownY >= h - edge)
-                triggered = dy < -minSwipe && ady > adx;
-            if (triggered) {
-                dispatchGestureAction(actionName);
-                cancelAllOngoingEvents();
-                return true;
-            }
-        }
-        if (action == MotionEvent.ACTION_CANCEL) mEdgeCandidateAction = null;
+        if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_POINTER_UP) return false;
+
+        final int dx = (int) event.getX(idx) - mEdgeDownX;
+        final int dy = (int) event.getY(idx) - mEdgeDownY;
+        final String actionName = mEdgeCandidateAction;
+        final String prefKey = mEdgeDownPrefKey;
+        resetEdgeGesture();
+        if (event.getEventTime() - mEdgeDownTime > 900) return false;
+        if (!isEdgeSwipe(prefKey, dx, dy, dpToPx(48))) return false;
+        dispatchGestureAction(actionName);
+        cancelAllOngoingEvents();
+        return true;
+    }
+
+    private void resetEdgeGesture() {
+        mEdgeDownPointerId = -1;
+        mEdgeDownTime = 0L;
+        mEdgeCandidateAction = null;
+        mEdgeDownPrefKey = null;
+    }
+
+    private boolean isEdgeSwipe(final String prefKey, final int dx, final int dy, final int minSwipe) {
+        if (Settings.PREF_GESTURE_ACTION_BORDER_LEFT.equals(prefKey))
+            return dx > minSwipe && Math.abs(dx) > Math.abs(dy);
+        if (Settings.PREF_GESTURE_ACTION_BORDER_RIGHT.equals(prefKey))
+            return dx < -minSwipe && Math.abs(dx) > Math.abs(dy);
+        if (Settings.PREF_GESTURE_ACTION_BORDER_TOP.equals(prefKey))
+            return dy > minSwipe && Math.abs(dy) > Math.abs(dx);
+        if (Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM.equals(prefKey))
+            return dy < -minSwipe && Math.abs(dy) > Math.abs(dx);
         return false;
     }
 

@@ -103,6 +103,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // Parameters for pointer handling.
     private static PointerTrackerParams sParams;
     private static final int sPointerStep = KtxKt.dpToPx(10, Resources.getSystem());
+    // One-shot space swipes (hide keyboard / toggle layout) must be deliberate, otherwise a
+    // normal space tap with a few pixels of finger jitter could hide the keyboard.
+    private static final int MIN_ONE_SHOT_SPACE_SWIPE_STEPS = 5;
     private static GestureStrokeRecognitionParams sGestureStrokeRecognitionParams;
     private static GestureStrokeDrawingParams sGestureStrokeDrawingParams;
 
@@ -145,7 +148,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private long mStartTime;
     private boolean mInHorizontalSwipe = false;
     private boolean mInVerticalSwipe = false;
-    private boolean mEdgeSwipeDispatched = false;
 
     // true if keyboard layout has been changed.
     private boolean mKeyboardLayoutHasBeenChanged;
@@ -951,6 +953,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (code == Constants.CODE_SPACE) {
             int dX = x - mStartX;
             int dY = y - mStartY;
+            // A tap is not a swipe. Ignore small pointer noise before we cancel the key timers,
+            // otherwise the space key never gets released as a normal key press.
+            final KeyboardActionListener.SwipeAction dominantAction =
+                    Math.abs(dY) >= Math.abs(dX) ? sv.mSpaceSwipeVertical : sv.mSpaceSwipeHorizontal;
+            if (oneShotSwipe(dominantAction)
+                    && Math.max(Math.abs(dX), Math.abs(dY)) < sPointerStep * MIN_ONE_SHOT_SPACE_SWIPE_STEPS) {
+                return;
+            }
 
             // Touchpad mode
             mTouchpadHandler.enableTouchpadMove(x, y, sListener);

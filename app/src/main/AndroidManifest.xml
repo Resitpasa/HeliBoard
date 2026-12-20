@@ -12,7 +12,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- INTERNET is only used by the opt-in AI client, which enforces HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application android:label="@string/english_ime_name"
@@ -20,7 +20,8 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:supportsRtl="true"
-            android:allowBackup="true"
+            android:allowBackup="false"
+            android:usesCleartextTraffic="false"
             android:defaultToDeviceProtectedStorage="true"
             android:directBootAware="true"
             android:enableOnBackInvokedCallback="true"
@@ -135,11 +136,9 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     </application>
 
     <queries>
-        <!-- To detect other IMEs -->
+        <!-- Only query input methods; a wildcard action exposes too much app visibility. -->
         <intent>
-            <!-- changed to * as it's supposed to help with finding other keyboard apps, see https://github.com/HeliBorg/HeliBoard/issues/1340 -->
-            <!--<action android:name="android.view.InputMethod" />-->
-            <action android:name="*" />
+            <action android:name="android.view.InputMethod" />
         </intent>
 
         <!-- To detect names of installed apps -->

@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.ai.AiAssistantClient
 import helium314.keyboard.latin.ai.MacroPaletteActivity
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -56,18 +57,18 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
                     ctx, Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
                     R.string.keyboard_animations_title, R.string.keyboard_animations_summary
                 ) { SwitchPreference(it, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED) }.Preference()
-                SimpleChoice("Key press animation", Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, KeyAnimationStyle.ALL)
-                IntPref("Intensity (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
-                IntPref("Speed (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
+                SimpleChoice(stringResource(R.string.customization_key_press_animation), Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, KeyAnimationStyle.ALL)
+                IntPref(stringResource(R.string.customization_intensity), Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
+                IntPref(stringResource(R.string.customization_speed), Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
 
                 Spacer(Modifier.height(8.dp))
                 Setting(
                     ctx, Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
                     R.string.animated_background_title, R.string.animated_background_summary
                 ) { SwitchPreference(it, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED) }.Preference()
-                SimpleChoice("Background type", Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, AnimatedBackgroundType.ALL)
-                IntPref("Background speed (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
-                IntPref("Background intensity (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
+                SimpleChoice(stringResource(R.string.customization_background_type), Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, AnimatedBackgroundType.ALL)
+                IntPref(stringResource(R.string.customization_background_speed), Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
+                IntPref(stringResource(R.string.customization_background_intensity), Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
                 Setting(
                     ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
                     R.string.animated_background_reduce_motion_battery_saver
@@ -95,7 +96,7 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.customization_macros_title), style = MaterialTheme.typography.titleMedium)
                 Button(onClick = { ctx.startActivity(Intent(ctx, MacroPaletteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                    Text(stringResource(R.string.macros_summary))
+                    Text(stringResource(R.string.customization_open_macros))
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -116,12 +117,25 @@ private fun SimpleChoice(label: String, key: String, def: String, options: List<
     val prefs = ctx.prefs()
     var value by rememberSaveable { mutableStateOf(prefs.getString(key, def) ?: def) }
     Text(label, style = MaterialTheme.typography.bodyMedium)
+    @Composable
+    fun optionLabel(opt: String): String = when (opt) {
+        KeyAnimationStyle.NONE, AnimatedBackgroundType.NONE, GestureAction.NONE -> "Kapalı"
+        KeyAnimationStyle.RIPPLE -> "Dalga"
+        KeyAnimationStyle.NEON_GLOW -> "Neon"
+        KeyAnimationStyle.SCALE_BOUNCE -> "Zıplama"
+        KeyAnimationStyle.FADE_WAVE -> "Solma"
+        KeyAnimationStyle.WAVE -> "Dalgacık"
+        AnimatedBackgroundType.GRADIENT -> "Gradyan"
+        AnimatedBackgroundType.PARTICLES -> "Parçacık"
+        AnimatedBackgroundType.IMAGE_LOOP -> "Döngü"
+        else -> opt
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
         options.take(4).forEach { opt ->
             val selected = value == opt
             val mod = Modifier.padding(end = 4.dp)
-            if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(6)) }
-            else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(6)) }
+            if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
+            else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
         }
     }
     if (options.size > 4) {
@@ -129,8 +143,8 @@ private fun SimpleChoice(label: String, key: String, def: String, options: List<
             options.drop(4).forEach { opt ->
                 val selected = value == opt
                 val mod = Modifier.padding(end = 4.dp)
-                if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(8)) }
-                else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(opt.take(8)) }
+                if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
+                else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
             }
         }
     }
@@ -157,8 +171,25 @@ private fun IntPref(label: String, key: String, def: Int) {
 private fun GestureActionPref(labelRes: Int, key: String, def: String) {
     val ctx = LocalContext.current
     Setting(ctx, key, labelRes) { setting ->
-        ListPreference(setting, GestureAction.ALL.map { it to it }, def)
+        ListPreference(setting, GestureAction.ALL.map { actionLabel(ctx, it) to it }, def)
     }.Preference()
+}
+
+private fun actionLabel(ctx: android.content.Context, action: String): String = when (action) {
+    GestureAction.NONE -> "Yok"
+    GestureAction.CURSOR_LEFT -> "İmleç sola"
+    GestureAction.CURSOR_RIGHT -> "İmleç sağa"
+    GestureAction.CURSOR_UP -> "İmleç yukarı"
+    GestureAction.CURSOR_DOWN -> "İmleç aşağı"
+    GestureAction.SELECT_ALL -> "Tümünü seç"
+    GestureAction.UNDO -> "Geri al"
+    GestureAction.REDO -> "Yinele"
+    GestureAction.OPEN_CLIPBOARD -> "Panoyu aç"
+    GestureAction.OPEN_AI -> "YZ'yi aç"
+    GestureAction.DELETE_WORD -> "Kelime sil"
+    GestureAction.HOME -> "Satır başı"
+    GestureAction.END -> "Satır sonu"
+    else -> action
 }
 
 @Composable
@@ -168,14 +199,15 @@ private fun PerAppProfilesEditor() {
     var themeColors by rememberSaveable { mutableStateOf("") }
     var toolbarKeys by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    Text("Active app: ${CustomizationManager.getActivePackage() ?: "(unknown)"}", style = MaterialTheme.typography.bodySmall)
-    OutlinedTextField(value = packageName, onValueChange = { packageName = it }, label = { Text("Package name (e.g. com.whatsapp)") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = themeColors, onValueChange = { themeColors = it }, label = { Text("Theme colors name (optional)") }, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(value = toolbarKeys, onValueChange = { toolbarKeys = it }, label = { Text("Toolbar keys pref override (optional)") }, modifier = Modifier.fillMaxWidth())
+    val active = CustomizationManager.getActivePackage() ?: stringResource(R.string.customization_active_app_unknown)
+    Text(stringResource(R.string.customization_active_app, active), style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(value = packageName, onValueChange = { packageName = it }, label = { Text(stringResource(R.string.customization_package_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = themeColors, onValueChange = { themeColors = it }, label = { Text(stringResource(R.string.customization_theme_colors_optional)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = toolbarKeys, onValueChange = { toolbarKeys = it }, label = { Text(stringResource(R.string.customization_toolbar_keys_optional)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
     Row {
         Button(onClick = {
             val pkg = packageName.trim()
-            if (pkg.isBlank()) { status = "Package name required"; return@Button }
+            if (pkg.isBlank()) { status = ctx.getString(R.string.customization_package_required); return@Button }
             val profile = PerAppProfile(
                 packageName = pkg,
                 enabled = true,
@@ -186,17 +218,17 @@ private fun PerAppProfilesEditor() {
                 animatedBackgroundType = ctx.prefs().getString(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE),
             )
             CustomizationManager.upsertProfile(ctx, profile)
-            status = "Saved profile for $pkg"
-        }) { Text("Save profile") }
+            status = ctx.getString(R.string.customization_profile_saved, pkg)
+        }) { Text(stringResource(R.string.customization_save_profile)) }
         Spacer(Modifier.padding(4.dp))
         OutlinedButton(onClick = {
             val pkg = packageName.trim()
-            if (pkg.isNotBlank()) { CustomizationManager.removeProfile(ctx, pkg); status = "Removed $pkg" }
-        }) { Text("Remove") }
+            if (pkg.isNotBlank()) { CustomizationManager.removeProfile(ctx, pkg); status = ctx.getString(R.string.customization_profile_removed, pkg) }
+        }) { Text(stringResource(R.string.customization_remove_profile)) }
     }
     val profiles = CustomizationManager.getProfiles(ctx)
     if (profiles.isNotEmpty()) {
-        Text("Saved profiles: " + profiles.joinToString { it.packageName }, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.customization_saved_profiles, profiles.joinToString { it.packageName }), style = MaterialTheme.typography.bodySmall)
     }
     if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
 }
@@ -222,13 +254,17 @@ private fun AiSettingsEditor() {
     }
     Row {
         Button(onClick = {
+            if (!AiAssistantClient.isHttpsUrl(apiUrl)) {
+                Toast.makeText(ctx, ctx.getString(R.string.customization_https_required), Toast.LENGTH_SHORT).show()
+                return@Button
+            }
             prefs.edit().putString(Settings.PREF_AI_API_URL, apiUrl.trim()).putString(Settings.PREF_AI_MODEL, model.trim())
                 .putString(Settings.PREF_AI_SYSTEM_PROMPT, systemPrompt).putFloat(Settings.PREF_AI_TEMPERATURE, temp.toFloatOrNull() ?: Defaults.PREF_AI_TEMPERATURE)
                 .putInt(Settings.PREF_AI_MAX_TOKENS, maxTokens.toIntOrNull() ?: Defaults.PREF_AI_MAX_TOKENS).apply()
             SecureKeyStore.setApiKey(ctx, apiKey.trim())
-            Toast.makeText(ctx, "AI settings saved", Toast.LENGTH_SHORT).show()
-        }) { Text("Save AI settings") }
+            Toast.makeText(ctx, ctx.getString(R.string.customization_ai_saved), Toast.LENGTH_SHORT).show()
+        }) { Text(stringResource(R.string.customization_save_ai_settings)) }
         Spacer(Modifier.padding(4.dp))
-        OutlinedButton(onClick = { SecureKeyStore.clearApiKey(ctx); apiKey = ""; Toast.makeText(ctx, "API key cleared", Toast.LENGTH_SHORT).show() }) { Text("Clear key") }
+        OutlinedButton(onClick = { SecureKeyStore.clearApiKey(ctx); apiKey = ""; Toast.makeText(ctx, ctx.getString(R.string.customization_ai_key_cleared), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.customization_clear_key)) }
     }
 }

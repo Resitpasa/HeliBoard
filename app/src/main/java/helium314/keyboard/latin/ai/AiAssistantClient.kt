@@ -1,6 +1,7 @@
 package helium314.keyboard.latin.ai
 
 import android.content.Context
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
@@ -22,7 +23,7 @@ object AiAssistantClient {
         val messages: List<Msg>,
         val temperature: Float? = null,
         @SerialName("max_tokens") val maxTokens: Int? = null,
-        val stream: Boolean = false
+        val stream: Boolean = false,
     )
     @Serializable data class Msg(val role: String, val content: String)
     @Serializable data class ChatResponse(val choices: List<Choice>? = null, val error: ApiError? = null)
@@ -34,34 +35,38 @@ object AiAssistantClient {
     fun isConfigured(context: Context): Boolean {
         val prefs = context.prefs()
         val url = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty().trim()
-        val key = SecureKeyStore.getSecret(context, Defaults.PREF_AI_API_KEY_ALIAS)
+        val key = SecureKeyStore.getApiKey(context)
         val model = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty().trim()
-        return url.isNotBlank() && key.isNotBlank() && model.isNotBlank()
+        return isHttpsUrl(url) && key.isNotBlank() && model.isNotBlank()
     }
+
+    fun isHttpsUrl(value: String): Boolean = runCatching { URL(value.trim()).protocol.equals("https", ignoreCase = true) }
+        .getOrDefault(false)
 
     fun run(context: Context, userPrompt: String, inputText: String): Result {
         val prefs = context.prefs()
         val enabled = prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)
-        if (!enabled) return Result(false, "", "AI assistant is disabled in settings.")
+        if (!enabled) return Result(false, "", context.getString(R.string.ai_disabled))
         val urlStr = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty().trim()
         val model = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty().trim()
         val systemPrompt = prefs.getString(Settings.PREF_AI_SYSTEM_PROMPT, Defaults.PREF_AI_SYSTEM_PROMPT).orEmpty()
-        val apiKey = SecureKeyStore.getSecret(context, Defaults.PREF_AI_API_KEY_ALIAS).trim()
+        val apiKey = SecureKeyStore.getApiKey(context).trim()
         val temp = prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE)
         val maxTokens = prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS)
-        if (urlStr.isBlank()) return Result(false, "", "API URL is missing.")
-        if (model.isBlank()) return Result(false, "", "Model name is missing.")
-        if (apiKey.isBlank()) return Result(false, "", "API key is missing.")
-        if (inputText.isBlank()) return Result(false, "", "No text to process.")
+        if (urlStr.isBlank()) return Result(false, "", context.getString(R.string.ai_api_url_missing))
+        if (!isHttpsUrl(urlStr)) return Result(false, "", context.getString(R.string.ai_https_required_runtime))
+        if (model.isBlank()) return Result(false, "", context.getString(R.string.ai_model_missing))
+        if (apiKey.isBlank()) return Result(false, "", context.getString(R.string.ai_key_missing))
+        if (inputText.isBlank()) return Result(false, "", context.getString(R.string.ai_input_missing))
 
         val req = ChatRequest(
             model = model,
             messages = listOf(
                 Msg("system", systemPrompt),
-                Msg("user", "$userPrompt\n\n---\n$inputText")
+                Msg("user", "$userPrompt\n\n---\n$inputText"),
             ),
             temperature = temp,
-            maxTokens = maxTokens
+            maxTokens = maxTokens,
         )
         val body = json.encodeToString(ChatRequest.serializer(), req)
         var conn: HttpURLConnection? = null
@@ -72,6 +77,7 @@ object AiAssistantClient {
                 connectTimeout = 15000
                 readTimeout = 45000
                 doOutput = true
+                instanceFollowRedirects = false // never follow a redirect to plain HTTP
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Authorization", "Bearer $apiKey")
                 setRequestProperty("Accept", "application/json")
@@ -82,15 +88,20 @@ object AiAssistantClient {
             val raw = stream.use { ins -> BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText() }
             if (code !in 200..299) {
                 val err = runCatching { json.decodeFromString(ChatResponse.serializer(), raw).error?.message }.getOrNull()
-                return Result(false, "", err ?: "HTTP $code: ${raw.take(300)}")
+                return Result(false, "", sanitize(err ?: "HTTP $code"))
             }
             val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }.getOrNull()
             val text = parsed?.choices?.firstOrNull()?.let { it.message?.content ?: it.text }.orEmpty().trim()
-            if (text.isBlank()) Result(false, "", "Empty response from API.") else Result(true, text)
+            if (text.isBlank()) Result(false, "", "API'den boş yanıt geldi.") else Result(true, text)
         } catch (e: Exception) {
-            Result(false, "", e.message ?: e.javaClass.simpleName)
+            Result(false, "", sanitize(e.message ?: e.javaClass.simpleName))
         } finally {
             conn?.disconnect()
         }
     }
+
+    /** Error strings are shown in the UI and must never contain an API key. */
+    private fun sanitize(message: String): String = message
+        .replace(Regex("(?i)Bearer\\s+\\S+"), "Bearer [redacted]")
+        .take(300)
 }

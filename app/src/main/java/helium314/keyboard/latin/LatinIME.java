@@ -1048,8 +1048,9 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void requestHideSelf(int flags) {
+        // No logging here: hide requests can be triggered by user gestures and must not
+        // leave traces in logcat. Space taps are handled as normal key input in PointerTracker.
         super.requestHideSelf(flags);
-        Log.i(TAG, "requestHideSelf: " + flags);
     }
 
     @Override

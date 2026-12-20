@@ -1,6 +1,7 @@
 package helium314.keyboard.latin.utils.customization
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.PowerManager
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -10,16 +11,66 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
+/** Immutable snapshot used by the drawing code, so no preference lookups happen per frame. */
+data class AnimationConfig(
+    val backgroundEnabled: Boolean,
+    val keyEffectsEnabled: Boolean,
+    val backgroundType: String,
+    val backgroundSpeed: Int,
+    val backgroundIntensity: Int,
+    val keyAnimationStyle: String,
+    val keyIntensity: Int,
+    val keySpeed: Int,
+)
+
 object CustomizationManager {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private val activePackageRef = AtomicReference<String?>(null)
     @Volatile private var appContext: Context? = null
 
-    fun init(context: Context) { appContext = context.applicationContext }
+    private data class ProfileCache(val key: String, val profile: PerAppProfile?)
+
+    private val profileCache = AtomicReference<ProfileCache?>(null)
+    private val animationConfigCache = AtomicReference<AnimationConfig?>(null)
+    private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private val cachedPreferenceKeys = setOf(
+        Settings.PREF_PER_APP_PROFILES_ENABLED,
+        Settings.PREF_PER_APP_PROFILES_JSON,
+        Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
+        Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
+        Settings.PREF_ANIMATED_BACKGROUND_TYPE,
+        Settings.PREF_ANIMATED_BACKGROUND_SPEED,
+        Settings.PREF_ANIMATED_BACKGROUND_INTENSITY,
+        Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+        Settings.PREF_KEY_PRESS_ANIMATION_STYLE,
+        Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY,
+        Settings.PREF_KEY_PRESS_ANIMATION_SPEED,
+    )
+
+    fun init(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        if (prefsListener != null) return
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in cachedPreferenceKeys) invalidateCaches()
+        }
+        prefsListener = listener
+        DeviceProtectedUtils.getSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(listener)
+    }
+
     fun contextOrNull(): Context? = appContext
 
-    fun setActivePackage(packageName: String?) { activePackageRef.set(packageName) }
+    fun setActivePackage(packageName: String?) {
+        if (activePackageRef.getAndSet(packageName) != packageName) invalidateCaches()
+    }
+
     fun getActivePackage(): String? = activePackageRef.get()
+
+    private fun invalidateCaches() {
+        profileCache.set(null)
+        animationConfigCache.set(null)
+    }
 
     fun getProfiles(context: Context? = appContext): MutableList<PerAppProfile> {
         val c = context ?: return mutableListOf()
@@ -33,13 +84,23 @@ object CustomizationManager {
         DeviceProtectedUtils.getSharedPreferences(context).edit()
             .putString(Settings.PREF_PER_APP_PROFILES_JSON, json.encodeToString(ListSerializer(PerAppProfile.serializer()), profiles))
             .apply()
+        invalidateCaches()
     }
 
+    /** Cache key also contains the raw JSON, so an edit from the settings UI cannot leave a stale profile. */
     fun getProfileForPackage(context: Context?, packageName: String?): PerAppProfile? {
         val c = context ?: return null
         if (packageName.isNullOrBlank()) return null
-        if (!DeviceProtectedUtils.getSharedPreferences(c).getBoolean(Settings.PREF_PER_APP_PROFILES_ENABLED, Defaults.PREF_PER_APP_PROFILES_ENABLED)) return null
-        return getProfiles(c).firstOrNull { it.enabled && it.packageName == packageName }
+        val prefs = DeviceProtectedUtils.getSharedPreferences(c)
+        if (!prefs.getBoolean(Settings.PREF_PER_APP_PROFILES_ENABLED, Defaults.PREF_PER_APP_PROFILES_ENABLED)) return null
+        val raw = prefs.getString(Settings.PREF_PER_APP_PROFILES_JSON, Defaults.PREF_PER_APP_PROFILES_JSON).orEmpty()
+        val key = "$packageName\n$raw"
+        profileCache.get()?.let { if (it.key == key) return it.profile }
+        val profile = runCatching { json.decodeFromString(ListSerializer(PerAppProfile.serializer()), raw) }
+            .getOrNull()
+            ?.firstOrNull { it.enabled && it.packageName == packageName }
+        profileCache.set(ProfileCache(key, profile))
+        return profile
     }
 
     fun activeProfile(context: Context? = appContext): PerAppProfile? = getProfileForPackage(context, getActivePackage())
@@ -129,22 +190,45 @@ object CustomizationManager {
         return pm?.isPowerSaveMode == true
     }
 
-    fun shouldAnimateBackground(context: Context): Boolean {
+    /**
+     * Single lookup for all animation settings. Drawing code should use this snapshot instead of
+     * calling [effectiveString] / [effectiveInt] for every frame.
+     */
+    fun getAnimationConfig(context: Context): AnimationConfig {
+        animationConfigCache.get()?.let { return it }
         val sp = DeviceProtectedUtils.getSharedPreferences(context)
-        if (!sp.getBoolean(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)) return false
-        if (!effectiveBool(context, Settings.PREF_ANIMATED_BACKGROUND_ENABLED, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED)) return false
-        val reduce = sp.getBoolean(Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER)
-        if (reduce && isBatterySaverActive(context)) return false
-        return effectiveString(context, Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE) != AnimatedBackgroundType.NONE
+        val animationsEnabled = sp.getBoolean(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)
+        val reduceMotion = sp.getBoolean(
+            Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+            Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+        )
+        val lowPower = animationsEnabled && reduceMotion && isBatterySaverActive(context)
+        val profile = activeProfile(context)
+
+        fun string(key: String, def: String, override: String?) = override
+            ?: sp.getString(key, def).orEmpty().ifEmpty { def }
+        fun int(key: String, def: Int, override: Int?) = override ?: sp.getInt(key, def)
+        fun bool(key: String, def: Boolean, override: Boolean?) = override ?: sp.getBoolean(key, def)
+
+        val backgroundType = string(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, profile?.animatedBackgroundType)
+        val keyStyle = string(Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, profile?.keyAnimationStyle)
+        val config = AnimationConfig(
+            backgroundEnabled = animationsEnabled && !lowPower
+                && bool(Settings.PREF_ANIMATED_BACKGROUND_ENABLED, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED, profile?.animatedBackgroundEnabled)
+                && backgroundType != AnimatedBackgroundType.NONE,
+            keyEffectsEnabled = animationsEnabled && !lowPower && keyStyle != KeyAnimationStyle.NONE,
+            backgroundType = backgroundType,
+            backgroundSpeed = int(Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED, profile?.animatedBackgroundSpeed),
+            backgroundIntensity = int(Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY, profile?.animatedBackgroundIntensity),
+            keyAnimationStyle = keyStyle,
+            keyIntensity = int(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY, profile?.keyAnimationIntensity),
+            keySpeed = int(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED, profile?.keyAnimationSpeed),
+        )
+        animationConfigCache.set(config)
+        return config
     }
 
-    fun shouldAnimateKeys(context: Context): Boolean {
-        val sp = DeviceProtectedUtils.getSharedPreferences(context)
-        if (!sp.getBoolean(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)) return false
-        val style = effectiveString(context, Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE)
-        if (style == KeyAnimationStyle.NONE) return false
-        val reduce = sp.getBoolean(Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER, Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER)
-        if (reduce && isBatterySaverActive(context)) return false
-        return true
-    }
+    fun shouldAnimateBackground(context: Context): Boolean = getAnimationConfig(context).backgroundEnabled
+
+    fun shouldAnimateKeys(context: Context): Boolean = getAnimationConfig(context).keyEffectsEnabled
 }

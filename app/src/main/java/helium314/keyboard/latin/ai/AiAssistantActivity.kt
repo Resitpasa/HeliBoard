@@ -80,7 +80,7 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
 
     fun runAction() {
         val action = selectedAction
-        val prompt = if (action == AiAction.CUSTOM) customPrompt.ifBlank { "Improve the following text." } else action.prompt
+        val prompt = if (action == AiAction.CUSTOM) customPrompt.ifBlank { "Aşağıdaki metni iyileştir." } else action.prompt
         loading = true
         error = null
         scope.launch {
@@ -101,23 +101,23 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("HeliBoard AI", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.ai_settings_title), style = MaterialTheme.typography.titleLarge)
         OutlinedTextField(
             value = inputText,
             onValueChange = { inputText = it },
-            label = { Text("Input") },
+            label = { Text(stringResource(R.string.ai_input_label)) },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
             maxLines = 6
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ActionChip("Fix", selectedAction == AiAction.PROOFREAD) { selectedAction = AiAction.PROOFREAD }
-            ActionChip("Sum", selectedAction == AiAction.SUMMARIZE) { selectedAction = AiAction.SUMMARIZE }
+            ActionChip(stringResource(R.string.ai_action_proofread), selectedAction == AiAction.PROOFREAD) { selectedAction = AiAction.PROOFREAD }
+            ActionChip(stringResource(R.string.ai_action_summarize), selectedAction == AiAction.SUMMARIZE) { selectedAction = AiAction.SUMMARIZE }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ActionChip("Tone", selectedAction == AiAction.TONE) { selectedAction = AiAction.TONE }
-            ActionChip("Tr", selectedAction == AiAction.TRANSLATE) { selectedAction = AiAction.TRANSLATE }
-            ActionChip("Custom", selectedAction == AiAction.CUSTOM) { selectedAction = AiAction.CUSTOM }
+            ActionChip(stringResource(R.string.ai_action_tone), selectedAction == AiAction.TONE) { selectedAction = AiAction.TONE }
+            ActionChip(stringResource(R.string.ai_action_translate), selectedAction == AiAction.TRANSLATE) { selectedAction = AiAction.TRANSLATE }
+            ActionChip(stringResource(R.string.ai_action_custom), selectedAction == AiAction.CUSTOM) { selectedAction = AiAction.CUSTOM }
         }
         if (selectedAction == AiAction.CUSTOM) {
             OutlinedTextField(
@@ -130,14 +130,14 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { runAction() }, enabled = !loading && inputText.isNotBlank()) {
-                Text(if (output.isBlank()) "Run" else stringResource(R.string.ai_regenerate))
+                Text(if (output.isBlank()) stringResource(R.string.ai_run) else stringResource(R.string.ai_regenerate))
             }
             OutlinedButton(onClick = onClose) { Text(stringResource(R.string.ai_cancel)) }
         }
         if (loading) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator()
-                Text("Processing...")
+                Text(stringResource(R.string.ai_processing))
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -156,8 +156,8 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
                     onClose()
                 }) { Text(stringResource(R.string.ai_apply)) }
                 OutlinedButton(onClick = {
-                    LatinImeBridge.copyToClipboard("AI result", output)
-                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                    LatinImeBridge.copyToClipboard(context.getString(R.string.ai_preview), output)
+                    Toast.makeText(context, context.getString(R.string.ai_copied), Toast.LENGTH_SHORT).show()
                 }) { Text(stringResource(R.string.ai_copy)) }
             }
         }
