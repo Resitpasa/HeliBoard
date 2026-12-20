@@ -89,6 +89,7 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
             SwitchPreference(Setting(ctx, Settings.PREF_AI_ENABLED, R.string.ai_enabled, R.string.ai_enabled_summary), Defaults.PREF_AI_ENABLED)
             AiSettingsEditor()
         }
+        }
     }
 }
 
