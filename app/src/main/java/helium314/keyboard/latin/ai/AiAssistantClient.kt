@@ -1,107 +1,186 @@
 package helium314.keyboard.latin.ai
 
 import android.content.Context
-import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
 import helium314.keyboard.latin.utils.prefs
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** OpenAI-compatible chat client. All blocking networking is confined to [Dispatchers.IO]. */
 object AiAssistantClient {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    data class Result(val ok: Boolean, val text: String, val error: String? = null, val httpCode: Int? = null)
 
-    @Serializable
-    data class ChatRequest(
+    data class ConnectionConfig(
+        val apiUrl: String,
         val model: String,
-        val messages: List<Msg>,
-        val temperature: Float? = null,
-        @SerialName("max_tokens") val maxTokens: Int? = null,
-        val stream: Boolean = false,
+        val apiKey: String,
+        val temperature: Float = 0f,
+        val maxTokens: Int = 64,
     )
-    @Serializable data class Msg(val role: String, val content: String)
-    @Serializable data class ChatResponse(val choices: List<Choice>? = null, val error: ApiError? = null)
-    @Serializable data class Choice(val message: Msg? = null, val text: String? = null)
-    @Serializable data class ApiError(val message: String? = null, val type: String? = null)
 
-    data class Result(val ok: Boolean, val text: String, val error: String? = null)
+    fun normalizeApiKey(value: String): String {
+        val key = value.trim()
+        return if (key.startsWith("Bearer ", ignoreCase = true)) key.substringAfter(' ').trim() else key
+    }
+
+    fun normalizeEndpoint(value: String): String {
+        val trimmed = value.trim()
+        if (trimmed.isBlank()) return ""
+        val withoutTrailingSlash = trimmed.trimEnd('/')
+        return if (withoutTrailingSlash.endsWith("/chat/completions", ignoreCase = true)) {
+            withoutTrailingSlash
+        } else "$withoutTrailingSlash/chat/completions"
+    }
+
+    fun isHttpsUrl(value: String): Boolean = runCatching {
+        val url = URL(normalizeEndpoint(value))
+        url.protocol.equals("https", ignoreCase = true) && url.host.isNotBlank() && url.userInfo == null
+    }.getOrDefault(false)
 
     fun isConfigured(context: Context): Boolean {
         val prefs = context.prefs()
-        val url = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty().trim()
-        val key = SecureKeyStore.getApiKey(context)
+        val url = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty()
+        val key = normalizeApiKey(SecureKeyStore.getApiKey(context).orEmpty())
         val model = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty().trim()
         return isHttpsUrl(url) && key.isNotBlank() && model.isNotBlank()
     }
 
-    fun isHttpsUrl(value: String): Boolean = runCatching { URL(value.trim()).protocol.equals("https", ignoreCase = true) }
-        .getOrDefault(false)
-
-    fun run(context: Context, userPrompt: String, inputText: String): Result {
+    suspend fun run(context: Context, userPrompt: String, inputText: String): Result = withContext(Dispatchers.IO) {
         val prefs = context.prefs()
-        val enabled = prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)
-        if (!enabled) return Result(false, "", context.getString(R.string.ai_disabled))
-        val urlStr = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty().trim()
-        val model = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty().trim()
-        val systemPrompt = prefs.getString(Settings.PREF_AI_SYSTEM_PROMPT, Defaults.PREF_AI_SYSTEM_PROMPT).orEmpty()
-        val apiKey = SecureKeyStore.getApiKey(context).trim()
-        val temp = prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE)
-        val maxTokens = prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS)
-        if (urlStr.isBlank()) return Result(false, "", context.getString(R.string.ai_api_url_missing))
-        if (!isHttpsUrl(urlStr)) return Result(false, "", context.getString(R.string.ai_https_required_runtime))
-        if (model.isBlank()) return Result(false, "", context.getString(R.string.ai_model_missing))
-        if (apiKey.isBlank()) return Result(false, "", context.getString(R.string.ai_key_missing))
-        if (inputText.isBlank()) return Result(false, "", context.getString(R.string.ai_input_missing))
-
-        val req = ChatRequest(
-            model = model,
-            messages = listOf(
-                Msg("system", systemPrompt),
-                Msg("user", "$userPrompt\n\n---\n$inputText"),
-            ),
-            temperature = temp,
-            maxTokens = maxTokens,
+        if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
+            return@withContext Result(false, "", "Yapay Zeka Asistanı kapalı. Ayarlar bölümünden etkinleştirin.")
+        }
+        val config = ConnectionConfig(
+            apiUrl = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty(),
+            model = prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty(),
+            apiKey = SecureKeyStore.getApiKey(context).orEmpty(),
+            temperature = prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE),
+            maxTokens = prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS).coerceIn(1024, 2048),
         )
-        val body = json.encodeToString(ChatRequest.serializer(), req)
-        var conn: HttpURLConnection? = null
+        request(config, userPrompt, inputText, jsonMode = false)
+    }
+
+    /** Tests draft settings without saving them and does not require the feature toggle to be enabled. */
+    suspend fun testConnection(config: ConnectionConfig): Result = withContext(Dispatchers.IO) {
+        request(config.copy(temperature = 0f, maxTokens = 64), "Sadece OK yaz.", "OK", jsonMode = false)
+    }
+
+    suspend fun requestJson(context: Context, systemPrompt: String, inputText: String): Result = withContext(Dispatchers.IO) {
+        val prefs = context.prefs()
+        if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
+            return@withContext Result(false, "", "Yapay Zeka Asistanı kapalı. Ayarlar bölümünden etkinleştirin.")
+        }
+        request(
+            ConnectionConfig(
+                prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty(),
+                prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty(),
+                SecureKeyStore.getApiKey(context).orEmpty(),
+                prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE),
+                prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS).coerceAtLeast(1024),
+            ),
+            systemPrompt,
+            inputText,
+            jsonMode = true,
+        )
+    }
+
+    private fun request(config: ConnectionConfig, systemPrompt: String, inputText: String, jsonMode: Boolean): Result {
+        val endpoint = normalizeEndpoint(config.apiUrl)
+        val apiKey = normalizeApiKey(config.apiKey)
+        val model = config.model.trim()
+        if (endpoint.isBlank()) return Result(false, "", "API adresi boş bırakılamaz.")
+        if (!isHttpsUrl(endpoint)) return Result(false, "", "Güvenlik nedeniyle API adresi geçerli bir HTTPS adresi olmalıdır.")
+        if (model.isBlank()) return Result(false, "", "Model adı boş bırakılamaz.")
+        if (apiKey.isBlank()) return Result(false, "", "API anahtarı boş bırakılamaz.")
+        if (inputText.isBlank()) return Result(false, "", "İstek metni boş bırakılamaz.")
+
+        val payload = JSONObject()
+            .put("model", model)
+            .put("messages", org.json.JSONArray()
+                .put(JSONObject().put("role", "system").put("content", systemPrompt.trim()))
+                .put(JSONObject().put("role", "user").put("content", inputText.trim())))
+            .put("temperature", config.temperature.coerceIn(0f, 2f).toDouble())
+            .put("max_tokens", config.maxTokens.coerceIn(1, 2048))
+            .put("stream", false)
+        if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
+
         return try {
-            val url = URL(urlStr)
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 15000
-                readTimeout = 45000
-                doOutput = true
-                instanceFollowRedirects = false // never follow a redirect to plain HTTP
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Authorization", "Bearer $apiKey")
-                setRequestProperty("Accept", "application/json")
-            }
-            conn.outputStream.use { os -> os.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            val raw = stream.use { ins -> BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText() }
-            if (code !in 200..299) {
-                val err = runCatching { json.decodeFromString(ChatResponse.serializer(), raw).error?.message }.getOrNull()
-                return Result(false, "", sanitize(err ?: "HTTP $code"))
-            }
-            val parsed = runCatching { json.decodeFromString(ChatResponse.serializer(), raw) }.getOrNull()
-            val text = parsed?.choices?.firstOrNull()?.let { it.message?.content ?: it.text }.orEmpty().trim()
-            if (text.isBlank()) Result(false, "", "API'den boş yanıt geldi.") else Result(true, text)
+            val first = execute(endpoint, apiKey, payload)
+            if (jsonMode && (first.httpCode == 400 || first.httpCode == 422)) {
+                payload.remove("response_format")
+                execute(endpoint, apiKey, payload)
+            } else first
         } catch (e: Exception) {
-            Result(false, "", sanitize(e.message ?: e.javaClass.simpleName))
-        } finally {
-            conn?.disconnect()
+            Result(false, "", "Ağ isteği başarısız oldu: ${safeError(e.message ?: e.javaClass.simpleName, apiKey)}")
         }
     }
 
-    /** Error strings are shown in the UI and must never contain an API key. */
-    private fun sanitize(message: String): String = message
-        .replace(Regex("(?i)Bearer\\s+\\S+"), "Bearer [redacted]")
-        .take(300)
+    private fun execute(endpoint: String, apiKey: String, payload: JSONObject): Result {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 45_000
+                doOutput = true
+                instanceFollowRedirects = false
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.use { input -> BufferedReader(InputStreamReader(input, Charsets.UTF_8)).readText() }.orEmpty()
+            if (code !in 200..299) {
+                val detail = runCatching { JSONObject(raw).optJSONObject("error")?.optString("message") }.getOrNull()
+                    ?.takeIf { it.isNotBlank() } ?: raw.take(240)
+                return Result(false, "", "API isteği başarısız (HTTP $code): ${translateApiError(detail, apiKey)}", code)
+            }
+            val root = runCatching { JSONObject(raw) }.getOrNull()
+                ?: return Result(false, "", "API yanıtı geçerli JSON değil (HTTP $code).", code)
+            val choice = root.optJSONArray("choices")?.optJSONObject(0)
+            val message = choice?.optJSONObject("message")
+            val text = sequenceOf(
+                message?.optString("content"),
+                message?.optString("reasoning_content"),
+                choice?.optString("text"),
+            ).mapNotNull { it?.takeIf(String::isNotBlank) }.firstOrNull().orEmpty().trim()
+            if (text.isBlank()) Result(false, "", "API yanıtı boş (HTTP $code); model içerik döndürmedi.", code)
+            else Result(true, text, httpCode = code)
+        } catch (e: Exception) {
+            Result(false, "", "Ağ isteği başarısız oldu: ${safeError(e.message ?: e.javaClass.simpleName, apiKey)}")
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun safeError(message: String, apiKey: String): String {
+        val key = normalizeApiKey(apiKey)
+        return message.replace(key, "[gizlendi]")
+            .replace(Regex("(?i)Bearer\\s+\\S+"), "Bearer [gizlendi]")
+            .replace(Regex("(?i)(AQ\\.|AIza|sk-or-)[A-Za-z0-9_./+=-]{8,}"), "[gizli anahtar]")
+            .replace(Regex("[\\r\\n]+"), " ")
+            .take(300)
+    }
+
+    private fun translateApiError(message: String, apiKey: String): String {
+        val lower = message.lowercase()
+        val translated = when {
+            "invalid_api_key" in lower || "incorrect api key" in lower || "unauthorized" in lower -> "API anahtarı geçersiz veya yetkisiz."
+            "rate limit" in lower || "too many requests" in lower -> "İstek sınırı aşıldı; lütfen biraz sonra yeniden deneyin."
+            "insufficient_quota" in lower || "quota" in lower -> "API kullanım kotası yetersiz."
+            "model" in lower && ("not found" in lower || "does not exist" in lower) -> "Belirtilen model bulunamadı."
+            "response_format" in lower || "json_object" in lower -> "Sunucu JSON yanıt biçimini desteklemiyor."
+            else -> "Sunucu ayrıntısı: $message"
+        }
+        return safeError(translated, apiKey)
+    }
 }

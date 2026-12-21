@@ -86,6 +86,13 @@ object CustomizationManager {
 
     fun getActivePackage(): String? = activePackageRef.get()
 
+    /** Invalidates cached customization values and requests a live keyboard theme refresh. */
+    fun refresh(context: Context) {
+        appContext = context.applicationContext
+        invalidateCaches()
+        runCatching { helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+    }
+
     private fun invalidateCaches() {
         profileCache.set(null)
         animationConfigCache.set(null)

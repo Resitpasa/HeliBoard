@@ -228,9 +228,9 @@ object Defaults {
     const val PREF_AI_API_URL = "https://api.openai.com/v1/chat/completions"
     const val PREF_AI_MODEL = "gpt-4o-mini"
     const val PREF_AI_API_KEY_ALIAS = "ai_api_key"
-    const val PREF_AI_SYSTEM_PROMPT = "You are a helpful writing assistant."
+    const val PREF_AI_SYSTEM_PROMPT = "Yararlı bir yazı asistanısın."
     const val PREF_AI_TEMPERATURE = 0.4f
-    const val PREF_AI_MAX_TOKENS = 512
+    const val PREF_AI_MAX_TOKENS = 1536
     const val PREF_AI_LAST_PROMPT_TEMPLATE = "proofread"
 
     const val PREF_MACROS_JSON = "[]"

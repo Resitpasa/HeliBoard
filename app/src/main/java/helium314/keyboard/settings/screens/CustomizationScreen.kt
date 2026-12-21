@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.latin.R
@@ -521,7 +522,8 @@ private fun AiThemeCreatorBox(ctx: android.content.Context, buttonText: String) 
                 status = "Tema oluşturuluyor…"
                 runCatching { AiConfigAgent.generateAndApplyTheme(ctx, prompt) }
                     .onSuccess { theme ->
-                        status = "\"${theme.name}\" teması oluşturuldu, kaydedildi ve uygulandı."
+                        status = "\"${theme.name}\" teması oluşturuldu, kaydedildi ve uygulandı." +
+                            if (theme.description.contains("yedek renkler")) "\n${theme.description}" else ""
                         prompt = ""
                         Toast.makeText(ctx, status, Toast.LENGTH_SHORT).show()
                     }
@@ -795,11 +797,15 @@ private fun AiSettingsEditor() {
     var apiUrl by rememberSaveable { mutableStateOf(prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL) ?: Defaults.PREF_AI_API_URL) }
     var model by rememberSaveable { mutableStateOf(prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL) ?: Defaults.PREF_AI_MODEL) }
     var systemPrompt by rememberSaveable { mutableStateOf(prefs.getString(Settings.PREF_AI_SYSTEM_PROMPT, Defaults.PREF_AI_SYSTEM_PROMPT) ?: Defaults.PREF_AI_SYSTEM_PROMPT) }
-    var apiKey by rememberSaveable { mutableStateOf(SecureKeyStore.getApiKey(ctx).orEmpty()) }
+    var apiKey by remember { mutableStateOf(SecureKeyStore.getApiKey(ctx).orEmpty()) }
     var maxTokens by rememberSaveable { mutableStateOf(prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS).toString()) }
     var temp by rememberSaveable { mutableStateOf(prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE).toString()) }
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var testStatus by remember { mutableStateOf("") }
+    var testFailed by remember { mutableStateOf(false) }
     OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it }, label = { Text("OpenAI uyumlu API adresi (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API anahtarı (güvenli depoda saklanır)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API anahtarı (güvenli depoda saklanır)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
     OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model adı") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
     OutlinedTextField(value = systemPrompt, onValueChange = { systemPrompt = it }, label = { Text("Sistem istemi") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
     Row {
@@ -810,17 +816,23 @@ private fun AiSettingsEditor() {
     Row(Modifier.padding(top = 4.dp)) {
         Button(onClick = {
             if (!AiAssistantClient.isHttpsUrl(apiUrl)) {
-                Toast.makeText(ctx, "API adresi HTTPS ile başlamalı.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "API adresi geçerli bir HTTPS adresi olmalıdır.", Toast.LENGTH_SHORT).show()
                 return@Button
             }
+            val normalizedUrl = AiAssistantClient.normalizeEndpoint(apiUrl)
+            val safeTemperature = (temp.toFloatOrNull() ?: Defaults.PREF_AI_TEMPERATURE).coerceIn(0f, 2f)
+            val safeMaxTokens = (maxTokens.toIntOrNull() ?: Defaults.PREF_AI_MAX_TOKENS).coerceIn(1024, 2048)
             prefs.edit()
-                .putString(Settings.PREF_AI_API_URL, apiUrl.trim())
+                .putString(Settings.PREF_AI_API_URL, normalizedUrl)
                 .putString(Settings.PREF_AI_MODEL, model.trim())
                 .putString(Settings.PREF_AI_SYSTEM_PROMPT, systemPrompt)
-                .putFloat(Settings.PREF_AI_TEMPERATURE, temp.toFloatOrNull() ?: Defaults.PREF_AI_TEMPERATURE)
-                .putInt(Settings.PREF_AI_MAX_TOKENS, maxTokens.toIntOrNull()?.coerceAtLeast(1) ?: Defaults.PREF_AI_MAX_TOKENS)
+                .putFloat(Settings.PREF_AI_TEMPERATURE, safeTemperature)
+                .putInt(Settings.PREF_AI_MAX_TOKENS, safeMaxTokens)
                 .apply()
-            SecureKeyStore.setApiKey(ctx, apiKey.trim())
+            apiUrl = normalizedUrl
+            temp = safeTemperature.toString()
+            maxTokens = safeMaxTokens.toString()
+            SecureKeyStore.setApiKey(ctx, AiAssistantClient.normalizeApiKey(apiKey))
             Toast.makeText(ctx, "Yapay zeka ayarları kaydedildi.", Toast.LENGTH_SHORT).show()
         }) { Text("Yapay zeka ayarlarını kaydet") }
         Spacer(Modifier.padding(4.dp))
@@ -829,5 +841,41 @@ private fun AiSettingsEditor() {
             apiKey = ""
             Toast.makeText(ctx, "API anahtarı temizlendi.", Toast.LENGTH_SHORT).show()
         }) { Text("Anahtarı temizle") }
+    }
+    OutlinedButton(
+        onClick = {
+            if (testing) return@OutlinedButton
+            testing = true
+            testStatus = "Bağlantı sınanıyor…"
+            testFailed = false
+            scope.launch {
+                val result = AiAssistantClient.testConnection(
+                    AiAssistantClient.ConnectionConfig(
+                        apiUrl = apiUrl,
+                        model = model,
+                        apiKey = apiKey,
+                    )
+                )
+                testing = false
+                if (result.ok) {
+                    val summary = result.text.replace(Regex("[\\r\\n]+"), " ").take(80)
+                    testStatus = "Bağlantı başarılı (HTTP ${result.httpCode ?: "?"}): $summary"
+                    testFailed = false
+                } else {
+                    testStatus = result.error ?: "Bağlantı sınanamadı."
+                    testFailed = true
+                }
+            }
+        },
+        enabled = !testing,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+    ) { Text(if (testing) "Bağlantı sınanıyor…" else "AI Bağlantısını Test Et") }
+    if (testStatus.isNotBlank()) {
+        Text(
+            testStatus,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (testFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }

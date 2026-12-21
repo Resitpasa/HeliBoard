@@ -7,8 +7,7 @@ import helium314.keyboard.latin.ai.AiAssistantClient
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.prefs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * Natural-language configuration agent.
@@ -16,66 +15,304 @@ import kotlinx.coroutines.withContext
  * - Applies common settings changes described in Turkish natural language (works offline too).
  */
 object AiConfigAgent {
-    private const val THEME_SYSTEM_PROMPT =
-        "Sen bir Android klavye tema tasarımcısısın. Kullanıcının isteğine göre bir klavye teması üret. " +
-            "SADECE geçerli bir JSON nesnesi döndür; açıklama, markdown veya kod bloğu ekleme. " +
-            "JSON şu alanları içermeli: name, description, colors. colors içinde şu anahtarlar olmalı: " +
-            "background, keys, functional_keys, spacebar, text, hint_text, accent, suggestion_text, spacebar_text, gesture. " +
-            "Tüm renkler #RRGGBB biçiminde olmalı ve okunabilir kontrast sağlamalı."
+    private const val THEME_SYSTEM_PROMPT = "Bir klavye teması oluştur. Sadece geçerli JSON döndür, açıklama veya markdown kullanma. " +
+        "Şema: {\"name\":\"Türkçe ad\",\"description\":\"kısa açıklama\",\"colors\":{\"background\":\"#RRGGBB\",\"keys\":\"#RRGGBB\",\"text\":\"#RRGGBB\",\"accent\":\"#RRGGBB\"}}. Kontrastı okunaklı tut."
 
     suspend fun generateAndApplyTheme(context: Context, prompt: String): PresetTheme {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty()) throw IllegalArgumentException("Lütfen tema isteğinizi yazın.")
-        val result = withContext(Dispatchers.IO) {
-            AiAssistantClient.run(context, THEME_SYSTEM_PROMPT, trimmed)
-        }
+        val result = AiAssistantClient.requestJson(context, THEME_SYSTEM_PROMPT, trimmed)
         if (!result.ok) throw IllegalStateException(result.error ?: "Yapay zeka isteği başarısız.")
-        val jsonText = extractJsonObject(result.text)
-            ?: throw IllegalStateException("Yapay zeka geçerli bir tema JSON'u döndürmedi.")
-        val parsed = PresetThemeRepository.parseThemeJson(jsonText)
-        val colors = ensureFullPalette(parsed)
+        val parsed = parseThemeResponse(result.text, trimmed)
         val theme = PresetTheme(
             id = "custom_${System.currentTimeMillis()}",
-            name = parsed.name.ifBlank { "AI Teması" },
-            description = parsed.description.ifBlank { "Yapay zeka ile oluşturulan özel tema." },
+            name = parsed.name.ifBlank { "Yapay zekâ teması" },
+            description = parsed.description,
             imageUrl = "",
             previewUrl = "",
-            colors = colors,
+            colors = parsed.colors,
         )
         PresetThemeRepository.saveCustomTheme(context, theme)
         PresetThemeRepository.applyTheme(context, theme)
         return theme
     }
 
-    private fun ensureFullPalette(theme: PresetTheme): Map<String, String> {
-        val c = theme.colors
-        val required = listOf("background", "keys", "text", "accent")
-        if (required.all { c[it]?.let { v -> PresetThemeRepository.isValidHexColor(v) } == true } && c.size >= 6) {
-            return c
-        }
-        return PresetThemeRepository.buildPalette(
-            c["background"] ?: "#101322",
-            c["keys"] ?: "#252C5A",
-            c["text"] ?: "#F5F7FC",
-            c["accent"] ?: "#8A6BFF",
+    private data class ThemeResult(val name: String, val colors: Map<String, String>, val description: String)
+
+    private fun parseThemeResponse(raw: String, instruction: String): ThemeResult {
+        val rootText = extractJsonObject(raw)
+        val root = rootText?.let { runCatching { JSONObject(it) }.getOrNull() }
+        val colorObject = root?.optJSONObject("colors") ?: root
+        val aliases = mapOf(
+            "background" to listOf("background", "keyboard_background"),
+            "keys" to listOf("keys", "key", "key_color", "key_background"),
+            "text" to listOf("text", "key_text", "text_color"),
+            "accent" to listOf("accent", "accent_color", "functional_keys"),
         )
+        fun color(vararg keys: String): String? = keys.asSequence()
+            .mapNotNull { colorObject?.optString(it)?.takeIf { value -> value.isNotBlank() } }
+            .firstOrNull()?.let(PresetThemeRepository::normalizeHexColor)
+            ?.takeIf(PresetThemeRepository::isValidHexColor)
+
+        val defaults = fallbackPalette(instruction)
+        val suppliedBackground = color(*aliases.getValue("background").toTypedArray())
+        val suppliedKeys = color(*aliases.getValue("keys").toTypedArray())
+        val suppliedText = color(*aliases.getValue("text").toTypedArray())
+        val suppliedAccent = color(*aliases.getValue("accent").toTypedArray())
+        val background = suppliedBackground ?: defaults.getValue("background")
+        val keys = suppliedKeys ?: defaults.getValue("keys")
+        val text = suppliedText ?: defaults.getValue("text")
+        val accent = suppliedAccent ?: defaults.getValue("accent")
+        val complete = PresetThemeRepository.buildPalette(background, keys, text, accent)
+        val fallbackUsed = root == null || listOf(suppliedBackground, suppliedKeys, suppliedText, suppliedAccent).any { it == null }
+        val name = root?.optString("name")?.trim().orEmpty().take(80).ifBlank { fallbackThemeName(instruction) }
+        val description = if (fallbackUsed) {
+            "İstekten güvenli bir renk paleti oluşturuldu; yanıt eksik veya geçersiz olduğundan yedek renkler kullanıldı."
+        } else root?.optString("description")?.trim().orEmpty().take(500)
+            .ifBlank { "Yapay zekâ ile oluşturulan özel tema." }
+        return ThemeResult(name, complete, description)
     }
 
     private fun extractJsonObject(raw: String): String? {
-        var text = raw.trim()
-        text = text.removePrefix("```json").removePrefix("```JSON").removePrefix("```").trim()
-        if (text.endsWith("```")) text = text.removeSuffix("```").trim()
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        return text.substring(start, end + 1)
+        val cleaned = raw.trim()
+            .replace(Regex("(?is)^\\s*```(?:json)?\\s*"), "")
+            .replace(Regex("(?is)\\s*```\\s*$"), "")
+            .trim()
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        if (start < 0 || end < start) return null
+        return cleaned.substring(start, end + 1)
+    }
+
+    private fun fallbackPalette(instruction: String): Map<String, String> = colorPaletteFor(instruction.lowercase())
+        ?: PresetThemeRepository.buildPalette("#101322", "#252C5A", "#F5F7FC", "#8A6BFF")
+
+    private fun fallbackThemeName(instruction: String): String = when {
+        instruction.contains("gece", true) -> "Gece teması"
+        instruction.contains("orman", true) || instruction.contains("yeşil", true) -> "Orman teması"
+        instruction.contains("neon", true) -> "Neon teması"
+        instruction.contains("anime", true) -> "Anime teması"
+        instruction.contains("mor", true) -> "Mor tema"
+        else -> "Yapay zekâ teması"
     }
 
     /**
      * Parses Turkish natural-language instructions and applies matching preferences.
      * Returns a Turkish summary of the applied changes.
      */
+    private data class SettingSpec(
+        val key: String,
+        val kotlinName: String,
+        val type: String,
+        val range: IntRange? = null,
+        val allowed: List<String> = emptyList(),
+        val floatRange: ClosedFloatingPointRange<Float>? = null,
+    )
+
+    private val settingSpecs = listOf(
+        SettingSpec(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, "PREF_KEYBOARD_ANIMATIONS_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_ANIMATED_BACKGROUND_ENABLED, "PREF_ANIMATED_BACKGROUND_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_ANIMATED_BACKGROUND_TYPE, "PREF_ANIMATED_BACKGROUND_TYPE", "String", allowed = listOf("gradient", "particles", "image_loop", "stars", "gif", "none")),
+        SettingSpec(Settings.PREF_ANIMATED_BACKGROUND_SPEED, "PREF_ANIMATED_BACKGROUND_SPEED", "Int", 0..100),
+        SettingSpec(Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, "PREF_ANIMATED_BACKGROUND_INTENSITY", "Int", 0..100),
+        SettingSpec(Settings.PREF_KEY_PRESS_ANIMATION_STYLE, "PREF_KEY_PRESS_ANIMATION_STYLE", "String", allowed = listOf("none", "ripple", "neon_glow", "scale_bounce", "fade_wave", "wave", "particle_burst", "depth_3d")),
+        SettingSpec(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, "PREF_KEY_PRESS_ANIMATION_INTENSITY", "Int", 0..100),
+        SettingSpec(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, "PREF_KEY_PRESS_ANIMATION_SPEED", "Int", 0..100),
+        SettingSpec(Settings.PREF_KEY_RGB_ENABLED, "PREF_KEY_RGB_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_KEY_RGB_SPEED, "PREF_KEY_RGB_SPEED", "Int", 0..100),
+        SettingSpec(Settings.PREF_GLASS_MODE_ENABLED, "PREF_GLASS_MODE_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_GLASS_BLUR, "PREF_GLASS_BLUR", "Int", 0..100),
+        SettingSpec(Settings.PREF_GLASS_ALPHA, "PREF_GLASS_ALPHA", "Int", 0..100),
+        SettingSpec(Settings.PREF_KEY_SHAPE, "PREF_KEY_SHAPE", "String", allowed = listOf("square", "rounded", "capsule", "hexagon")),
+        SettingSpec(Settings.PREF_KEY_PREVIEW_ENABLED, "PREF_KEY_PREVIEW_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_KEY_PREVIEW_SIZE, "PREF_KEY_PREVIEW_SIZE", "String", allowed = listOf("small", "normal", "large")),
+        SettingSpec(Settings.PREF_KEY_PREVIEW_STYLE, "PREF_KEY_PREVIEW_STYLE", "String", allowed = listOf("rounded", "square", "bubble")),
+        SettingSpec(Settings.PREF_FONT_FAMILY, "PREF_FONT_FAMILY", "String", allowed = listOf("system", "monospace", "serif", "cursive")),
+        SettingSpec(Settings.PREF_FONT_WEIGHT, "PREF_FONT_WEIGHT", "Int", 100..900),
+        SettingSpec(Settings.PREF_KEYBOARD_TOTAL_HEIGHT, "PREF_KEYBOARD_TOTAL_HEIGHT", "Int", 60..150),
+        SettingSpec(Settings.PREF_KEY_GAP_CUSTOM, "PREF_KEY_GAP_CUSTOM", "Int", 0..300),
+        SettingSpec(Settings.PREF_ROW_GAP, "PREF_ROW_GAP", "Int", 0..300),
+        SettingSpec(Settings.PREF_ONE_HANDED_CUSTOM_ENABLED, "PREF_ONE_HANDED_CUSTOM_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_ONE_HANDED_SIDE, "PREF_ONE_HANDED_SIDE", "String", allowed = listOf("left", "right")),
+        SettingSpec(Settings.PREF_KEYBOARD_TRANSPARENCY, "PREF_KEYBOARD_TRANSPARENCY", "Int", 0..100),
+        SettingSpec(Settings.PREF_BACKGROUND_DIM, "PREF_BACKGROUND_DIM", "Int", 0..100),
+        SettingSpec(Settings.PREF_BACKGROUND_BLUR, "PREF_BACKGROUND_BLUR", "Int", 0..100),
+        SettingSpec(Settings.PREF_SUGGESTION_BAR_VISIBLE, "PREF_SUGGESTION_BAR_VISIBLE", "Boolean"),
+        SettingSpec(Settings.PREF_SOUND_ON, "PREF_SOUND_ON", "Boolean"),
+        SettingSpec(Settings.PREF_VIBRATION_ENABLED, "PREF_VIBRATION_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_REDUCE_MOTION, "PREF_REDUCE_MOTION", "Boolean"),
+        SettingSpec(Settings.PREF_AUTO_PALETTE_ENABLED, "PREF_AUTO_PALETTE_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_ONE_HANDED_TILT, "PREF_ONE_HANDED_TILT", "Int", 0..25),
+        SettingSpec(Settings.PREF_ONE_HANDED_SCALE_CUSTOM, "PREF_ONE_HANDED_SCALE_CUSTOM", "Int", 50..100),
+        SettingSpec(Settings.PREF_QUICK_STRIP_ENABLED, "PREF_QUICK_STRIP_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_QUICK_STRIP_ITEMS, "PREF_QUICK_STRIP_ITEMS", "String"),
+        SettingSpec(Settings.PREF_QUICK_STRIP_HEIGHT, "PREF_QUICK_STRIP_HEIGHT", "Int", 60..180),
+        SettingSpec(Settings.PREF_ENTER_KEY_STYLE, "PREF_ENTER_KEY_STYLE", "String", allowed = listOf("arrow", "text", "new_line")),
+        SettingSpec(Settings.PREF_SOUND_PACK, "PREF_SOUND_PACK", "String", allowed = listOf("default", "blue_switch", "brown_switch", "red_switch", "pop", "typewriter")),
+        SettingSpec(Settings.PREF_SOUND_PACK_VOLUME, "PREF_SOUND_PACK_VOLUME", "Int", 0..100),
+        SettingSpec(Settings.PREF_VIBRATION_PATTERN, "PREF_VIBRATION_PATTERN", "String", allowed = listOf("default", "soft", "double_tap", "mechanical")),
+        SettingSpec(Settings.PREF_SUGGESTION_BAR_HEIGHT, "PREF_SUGGESTION_BAR_HEIGHT", "Int", 60..160),
+        SettingSpec(Settings.PREF_KEY_CORNER_RADIUS, "PREF_KEY_CORNER_RADIUS", "Int", 0..40),
+        SettingSpec(Settings.PREF_KEY_BORDER_WIDTH, "PREF_KEY_BORDER_WIDTH", "Int", 0..10),
+        SettingSpec(Settings.PREF_KEY_TRANSPARENCY, "PREF_KEY_TRANSPARENCY", "Int", 0..100),
+        SettingSpec(Settings.PREF_ANIMATION_CURVE, "PREF_ANIMATION_CURVE", "String", allowed = listOf("linear", "ease_in", "ease_out", "ease_in_out", "spring")),
+        SettingSpec(Settings.PREF_AI_ENABLED, "PREF_AI_ENABLED", "Boolean"),
+        SettingSpec(Settings.PREF_AI_TEMPERATURE, "PREF_AI_TEMPERATURE", "Float", floatRange = 0f..2f),
+        SettingSpec(Settings.PREF_AI_MAX_TOKENS, "PREF_AI_MAX_TOKENS", "Int", 1024..2048),
+    )
+
+    private val settingLabels = mapOf(
+        Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED to "Klavye animasyonları",
+        Settings.PREF_ANIMATED_BACKGROUND_ENABLED to "Hareketli arka plan",
+        Settings.PREF_ANIMATED_BACKGROUND_TYPE to "Arka plan türü",
+        Settings.PREF_ANIMATED_BACKGROUND_SPEED to "Arka plan hızı",
+        Settings.PREF_ANIMATED_BACKGROUND_INTENSITY to "Arka plan yoğunluğu",
+        Settings.PREF_KEY_PRESS_ANIMATION_STYLE to "Tuş basış efekti",
+        Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY to "Tuş efekti yoğunluğu",
+        Settings.PREF_KEY_PRESS_ANIMATION_SPEED to "Tuş efekti hızı",
+        Settings.PREF_KEY_RGB_ENABLED to "RGB tuşlar",
+        Settings.PREF_KEY_RGB_SPEED to "RGB hızı",
+        Settings.PREF_GLASS_MODE_ENABLED to "Buzlu cam görünümü",
+        Settings.PREF_GLASS_BLUR to "Cam bulanıklığı",
+        Settings.PREF_GLASS_ALPHA to "Cam saydamlığı",
+        Settings.PREF_KEY_SHAPE to "Tuş şekli",
+        Settings.PREF_KEY_PREVIEW_ENABLED to "Tuş önizlemesi",
+        Settings.PREF_KEY_PREVIEW_SIZE to "Tuş önizleme boyutu",
+        Settings.PREF_KEY_PREVIEW_STYLE to "Tuş önizleme biçimi",
+        Settings.PREF_FONT_FAMILY to "Yazı tipi",
+        Settings.PREF_FONT_WEIGHT to "Yazı kalınlığı",
+        Settings.PREF_KEYBOARD_TOTAL_HEIGHT to "Klavye yüksekliği",
+        Settings.PREF_KEY_GAP_CUSTOM to "Tuş aralığı",
+        Settings.PREF_ROW_GAP to "Satır aralığı",
+        Settings.PREF_ONE_HANDED_CUSTOM_ENABLED to "Tek elle kullanım",
+        Settings.PREF_ONE_HANDED_SIDE to "Tek el tarafı",
+        Settings.PREF_KEYBOARD_TRANSPARENCY to "Klavye saydamlığı",
+        Settings.PREF_BACKGROUND_DIM to "Arka plan karartma",
+        Settings.PREF_BACKGROUND_BLUR to "Arka plan bulanıklığı",
+        Settings.PREF_SUGGESTION_BAR_VISIBLE to "Öneri çubuğu",
+        Settings.PREF_SOUND_ON to "Tuş sesi",
+        Settings.PREF_VIBRATION_ENABLED to "Titreşim",
+        Settings.PREF_REDUCE_MOTION to "Hareket azaltma",
+        Settings.PREF_AUTO_PALETTE_ENABLED to "Otomatik renk paleti",
+        Settings.PREF_ONE_HANDED_TILT to "Tek el eğimi",
+        Settings.PREF_ONE_HANDED_SCALE_CUSTOM to "Tek el klavye boyutu",
+        Settings.PREF_QUICK_STRIP_ENABLED to "Hızlı şerit",
+        Settings.PREF_QUICK_STRIP_ITEMS to "Hızlı şerit metinleri",
+        Settings.PREF_QUICK_STRIP_HEIGHT to "Hızlı şerit yüksekliği",
+        Settings.PREF_ENTER_KEY_STYLE to "Enter tuşu biçimi",
+        Settings.PREF_SOUND_PACK to "Tuş sesi paketi",
+        Settings.PREF_SOUND_PACK_VOLUME to "Tuş sesi düzeyi",
+        Settings.PREF_VIBRATION_PATTERN to "Titreşim biçimi",
+        Settings.PREF_SUGGESTION_BAR_HEIGHT to "Öneri çubuğu yüksekliği",
+        Settings.PREF_KEY_CORNER_RADIUS to "Tuş köşe yarıçapı",
+        Settings.PREF_KEY_BORDER_WIDTH to "Tuş kenarlık kalınlığı",
+        Settings.PREF_KEY_TRANSPARENCY to "Tuş saydamlığı",
+        Settings.PREF_ANIMATION_CURVE to "Animasyon eğrisi",
+        Settings.PREF_AI_ENABLED to "Yapay Zekâ Asistanı",
+        Settings.PREF_AI_TEMPERATURE to "Yapay zekâ sıcaklığı",
+        Settings.PREF_AI_MAX_TOKENS to "En fazla belirteç",
+    )
+
     suspend fun applyNaturalLanguage(context: Context, instruction: String): String {
+        val prompt = instruction.trim()
+        if (prompt.isEmpty()) throw IllegalArgumentException("Lütfen bir ayar isteği yazın.")
+        val prefs = context.prefs()
+        if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
+            throw IllegalStateException("Yapay Zeka Asistanı kapalı. Devam etmek için Yapay Zeka ayarlarından etkinleştirin.")
+        }
+        val schema = settingSpecs.joinToString("\n") { spec ->
+            val allowed = if (spec.allowed.isEmpty()) "" else "; değerler: ${spec.allowed.joinToString() }"
+            val range = spec.range?.let { "; aralık: ${it.first}..${it.last}" }
+                ?: spec.floatRange?.let { "; aralık: ${it.start}..${it.endInclusive}" }.orEmpty()
+            "- ${spec.key} (${spec.kotlinName}): ${spec.type}$range$allowed"
+        }
+        val system = "Ayarları eşle. Sadece geçerli JSON döndür, açıklama veya markdown kullanma. " +
+            "Çıktı biçimi {\"settings\":{\"ayar_anahtarı\":değer}}. Yalnızca verilen anahtarları kullan.\n" + schema
+        val response = AiAssistantClient.requestJson(context, system, prompt)
+        if (!response.ok) throw IllegalStateException(response.error ?: "Yapay zekâ isteği başarısız.")
+        val values = extractJsonObject(response.text)?.let { json ->
+            runCatching { flattenSettings(JSONObject(json)) }.getOrNull()
+        }.orEmpty()
+        val applied = applySettingValues(context, values)
+        if (applied.isNotEmpty()) return "Yapay zekâ ile uygulanan değişiklikler:\n" + applied.joinToString("\n") { "• $it" }
+
+        val localResult = runCatching { applyNaturalLanguageLocally(context, prompt) }.getOrNull()
+        if (localResult != null) {
+            return "Yapay zekâ yanıtında desteklenen bir ayar bulunamadı; güvenli yerel eşleştirme kullanıldı.\n$localResult"
+        }
+        val fallback = context.prefs().edit()
+            .putBoolean(Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED)
+            .putBoolean(Settings.PREF_ANIMATED_BACKGROUND_ENABLED, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED)
+            .putBoolean(Settings.PREF_KEY_RGB_ENABLED, Defaults.PREF_KEY_RGB_ENABLED)
+        fallback.apply()
+        CustomizationManager.refresh(context)
+        return "Yapay zekâ yanıtı çözümlenemedi; güvenli varsayılan animasyon ayarları uygulandı."
+    }
+
+    private fun flattenSettings(source: JSONObject): Map<String, Any?> {
+        val values = linkedMapOf<String, Any?>()
+        fun visit(key: String, value: Any?) {
+            when (value) {
+                is JSONObject -> value.keys().forEach { child -> visit(child, value.opt(child)) }
+                is org.json.JSONArray -> Unit
+                JSONObject.NULL -> Unit
+                else -> values[key] = value
+            }
+        }
+        source.keys().forEach { visit(it, source.opt(it)) }
+        return values
+    }
+
+    private fun applySettingValues(context: Context, values: Map<String, Any?>): List<String> {
+        val byName = settingSpecs.flatMap { spec -> listOf(spec.key to spec, spec.kotlinName to spec) }.toMap()
+        val editor = context.prefs().edit()
+        val changes = mutableListOf<String>()
+        values.forEach { (name, raw) ->
+            val spec = byName[name] ?: return@forEach
+            if (raw == null) return@forEach
+            val value: Any = when (spec.type) {
+                "Boolean" -> parseBoolean(raw) ?: return@forEach
+                "Int" -> parseNumber(raw)?.toInt()?.coerceIn(spec.range!!.first, spec.range.last) ?: return@forEach
+                "Float" -> parseNumber(raw)?.toFloat()?.coerceIn(spec.floatRange?.start ?: 0f, spec.floatRange?.endInclusive ?: 100f)
+                    ?: return@forEach
+                "String" -> {
+                    val candidate = raw.toString().trim().lowercase()
+                    if (spec.allowed.isEmpty()) candidate.take(300).takeIf { it.isNotBlank() } ?: return@forEach
+                    else spec.allowed.firstOrNull { it.equals(candidate, ignoreCase = true) } ?: return@forEach
+                }
+                else -> return@forEach
+            }
+            when (value) {
+                is Boolean -> editor.putBoolean(spec.key, value)
+                is Int -> editor.putInt(spec.key, value)
+                is Float -> editor.putFloat(spec.key, value)
+                is String -> editor.putString(spec.key, value)
+            }
+            changes += "${settingLabels[spec.key] ?: "Ayar"}: $value"
+        }
+        if (changes.isNotEmpty()) {
+            editor.apply()
+            CustomizationManager.refresh(context)
+        }
+        return changes
+    }
+
+    private fun parseBoolean(value: Any): Boolean? = when (value) {
+        is Boolean -> value
+        is Number -> value.toInt().takeIf { it == 0 || it == 1 }?.let { it == 1 }
+        else -> when (value.toString().trim().lowercase()) {
+            "true", "1", "evet", "açık", "acik" -> true
+            "false", "0", "hayır", "hayir", "kapalı", "kapali" -> false
+            else -> null
+        }
+    }
+
+    private fun parseNumber(value: Any): Double? = when (value) {
+        is Number -> value.toDouble().takeIf { it.isFinite() }
+        else -> value.toString().trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+
+    private suspend fun applyNaturalLanguageLocally(context: Context, instruction: String): String {
         val text = instruction.trim()
         if (text.isEmpty()) throw IllegalArgumentException("Lütfen bir ayar isteği yazın.")
         val lower = text.lowercase()
@@ -313,6 +550,7 @@ object AiConfigAgent {
                 "İfade anlaşılamadı. Örnek: \"animasyonları aç\", \"neon efekt\", \"tuş şekli kapsül\", \"klavye yüksekliği 120\", \"mor tema\", \"ses kapat\", \"öneri çubuğunu gizle\"."
             )
         }
+        CustomizationManager.refresh(context)
         return changes.joinToString("\n") { "• $it" }
     }
 
@@ -320,8 +558,11 @@ object AiConfigAgent {
         val (bg, keys, accent) = when {
             lower.contains("kırmızı") || lower.contains("kirmizi") -> Triple("#2A0D0D", "#5C1A1A", "#FF4D4D")
             lower.contains("mavi") || lower.contains("lacivert") -> Triple("#071428", "#122A4D", "#4D8DFF")
-            lower.contains("yeşil") || lower.contains("yesil") -> Triple("#0B2115", "#18402A", "#3DD68C")
+            lower.contains("yeşil") || lower.contains("yesil") || lower.contains("orman") || lower.contains("forest") -> Triple("#0B2115", "#18402A", "#3DD68C")
             lower.contains("mor") || lower.contains("menekşe") -> Triple("#170E2B", "#33205A", "#A56BFF")
+            lower.contains("gece") || lower.contains("night") -> Triple("#080D1A", "#19263F", "#77A8FF")
+            lower.contains("neon") -> Triple("#10101A", "#23233A", "#39FFB6")
+            lower.contains("anime") -> Triple("#211331", "#433062", "#FF77C8")
             lower.contains("pembe") || lower.contains("fuşya") -> Triple("#2A1020", "#541E3E", "#FF5CA8")
             lower.contains("turuncu") -> Triple("#2A1508", "#542A12", "#FF8C1A")
             lower.contains("sarı") || lower.contains("sari") -> Triple("#2A2308", "#4F4214", "#FFD93D")
