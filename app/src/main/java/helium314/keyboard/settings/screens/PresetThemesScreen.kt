@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.widget.Toast
@@ -13,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +55,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
+import com.journeyapps.barcodescanner.BarcodeEncoder
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.customization.PresetTheme
 import helium314.keyboard.latin.utils.customization.PresetThemeRepository
@@ -86,11 +95,106 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
     var createForCommunity by remember { mutableStateOf(false) }
     var importInput by remember { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf(PresetThemeRepository.CATEGORY_ALL) }
+    var sortMode by rememberSaveable { mutableStateOf("popular") }
+    var qrTheme by remember { mutableStateOf<PresetTheme?>(null) }
+    var qrLink by remember { mutableStateOf("") }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var qrBusy by remember { mutableStateOf(false) }
 
     fun reloadLocalData() {
         privateThemes = PresetThemeRepository.loadPrivateCustomThemes(context)
         communityThemes = PresetThemeRepository.loadCommunityThemes(context)
         stats = PresetThemeRepository.loadThemeStats(context)
+    }
+
+    fun importThemePayload(raw: String, sourceLabel: String) {
+        if (importing) return
+        scope.launch {
+            importing = true
+            val res = runCatching {
+                val theme = PresetThemeRepository.importThemeFromPayload(raw)
+                PresetThemeRepository.saveCustomTheme(context, theme)
+                theme
+            }
+            importing = false
+            res.onSuccess { theme ->
+                importInput = ""
+                reloadLocalData()
+                val msg = "$sourceLabel ile \"${theme.name}\" teması içe aktarıldı."
+                status = msg
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                val msg = "Tema içe aktarılamadı: ${PresetThemeRepository.friendlyError(context, err)}"
+                status = msg
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun showQrForTheme(theme: PresetTheme) {
+        if (qrBusy) return
+        scope.launch {
+            qrBusy = true
+            status = "QR kod hazırlanıyor…"
+            val res = runCatching {
+                withContext(Dispatchers.Default) {
+                    val link = PresetThemeRepository.buildThemeLink(theme)
+                    val bitmap = BarcodeEncoder().encodeBitmap(link, BarcodeFormat.QR_CODE, 720, 720)
+                    link to bitmap
+                }
+            }
+            qrBusy = false
+            res.onSuccess { (link, bitmap) ->
+                qrTheme = theme
+                qrLink = link
+                qrBitmap = bitmap
+                status = "\"${theme.name}\" için QR kod hazırlandı."
+            }.onFailure { err ->
+                val msg = "QR kod oluşturulamadı: ${PresetThemeRepository.friendlyError(context, err)}"
+                status = msg
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val scanOptions = remember(context) {
+        ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("Tema QR kodunu okutun")
+            .setBeepEnabled(false)
+            .setOrientationLocked(false)
+    }
+
+    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents.isNullOrBlank()) {
+            status = "QR kod tarama iptal edildi."
+        } else {
+            importThemePayload(contents, "QR kod")
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            qrScanner.launch(scanOptions)
+        } else {
+            val msg = "Kamera izni verilmedi; QR kod taranamadı."
+            status = msg
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startQrScan() {
+        if (importing) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            qrScanner.launch(scanOptions)
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     LaunchedEffect(reloadKey) {
@@ -144,6 +248,146 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
         }
     }
 
+    val categoryOptions = listOf(
+        PresetThemeRepository.CATEGORY_ALL to "Tümü",
+        PresetThemeRepository.CATEGORY_ANIME to "Anime",
+        PresetThemeRepository.CATEGORY_NATURE to "Doğa",
+        PresetThemeRepository.CATEGORY_NEON to "Neon",
+        PresetThemeRepository.CATEGORY_MINIMAL to "Minimal",
+        PresetThemeRepository.CATEGORY_DARK to "Karanlık",
+        PresetThemeRepository.CATEGORY_CUSTOM to "Özel",
+    )
+    val sortOptions = listOf(
+        "popular" to "Popüler",
+        "downloads" to "Çok İndirilen",
+        "new" to "Yeni",
+    )
+
+    fun matchesFilters(theme: PresetTheme): Boolean {
+        val cat = PresetThemeRepository.categoryOf(theme)
+        if (selectedCategory != PresetThemeRepository.CATEGORY_ALL && cat != selectedCategory) return false
+        val query = searchQuery.trim().lowercase()
+        if (query.isEmpty()) return true
+        val haystack = buildString {
+            append(theme.name).append(' ')
+            append(theme.description).append(' ')
+            append(PresetThemeRepository.categoryLabel(cat)).append(' ')
+            append(theme.id)
+        }.lowercase()
+        return query.split(Regex("\\s+")).filter { it.isNotBlank() }.all { haystack.contains(it) }
+    }
+
+    fun newnessScore(theme: PresetTheme): Long {
+        val ts = Regex("(\\d{10,})").find(theme.id)?.groupValues?.get(1)?.toLongOrNull()
+        if (ts != null) return ts
+        val index = themes.indexOfFirst { it.id == theme.id }
+        return if (index >= 0) (themes.size - index).toLong() else 0L
+    }
+
+    fun sortedForDisplay(list: List<PresetTheme>): List<PresetTheme> {
+        val filtered = list.filter { matchesFilters(it) }
+        val sorted = when (sortMode) {
+            "downloads" -> filtered.sortedWith(
+                compareByDescending<PresetTheme> {
+                    PresetThemeRepository.mergedStats(it, stats[it.id]).downloads
+                }.thenByDescending {
+                    PresetThemeRepository.mergedStats(it, stats[it.id]).averageRating
+                }.thenBy { it.name }
+            )
+            "new" -> filtered.sortedWith(
+                compareByDescending<PresetTheme> { newnessScore(it) }.thenBy { it.name }
+            )
+            else -> filtered.sortedWith(
+                compareByDescending<PresetTheme> {
+                    val s = PresetThemeRepository.mergedStats(it, stats[it.id])
+                    s.downloads * 2.0 + s.averageRating * kotlin.math.ln(s.ratingCount + 1.0) * 10.0
+                }.thenByDescending {
+                    PresetThemeRepository.mergedStats(it, stats[it.id]).averageRating
+                }.thenBy { it.name }
+            )
+        }
+        return sortedByBadge(sorted)
+    }
+
+    val filteredPrivateThemes = sortedForDisplay(privateThemes)
+    val filteredCommunityThemes = sortedForDisplay(communityThemes)
+    val filteredRemoteThemes = sortedForDisplay(themes)
+    val filtersActive = searchQuery.isNotBlank() || selectedCategory != PresetThemeRepository.CATEGORY_ALL
+
+    if (qrTheme != null && qrBitmap != null) {
+        val themeForQr = qrTheme!!
+        val bmp = qrBitmap!!
+        AlertDialog(
+            onDismissRequest = { qrTheme = null; qrBitmap = null; qrLink = "" },
+            title = { Text("Tema QR Kodu") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "\"${themeForQr.name}\" temasını paylaşmak için QR kodu okutun.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Tema QR kodu",
+                        modifier = Modifier
+                            .size(260.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "QR kod, openboard://theme/... bağlantısını içerir. Uygulamanın Hazır Temalar ekranındaki \"QR Kod Tara\" ile okutulabilir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Tema bağlantısı", qrLink))
+                                status = "Tema bağlantısı kopyalandı."
+                                Toast.makeText(context, status, Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Bağlantıyı Kopyala", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, themeForQr.name)
+                                    putExtra(Intent.EXTRA_TEXT, qrLink)
+                                }
+                                runCatching {
+                                    context.startActivity(
+                                        Intent.createChooser(send, "Tema bağlantısını paylaş")
+                                    )
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Bağlantıyı Paylaş", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { qrTheme = null; qrBitmap = null; qrLink = "" }) {
+                    Text("Kapat")
+                }
+            }
+        )
+    }
+
     if (showCreateDialog) {
         CreateCustomThemeDialog(
             initialCommunityShare = createForCommunity,
@@ -191,23 +435,112 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                     Text(stringResource(R.string.custom_theme_create_button))
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        createForCommunity = true
-                        showCreateDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Topluluğa Tema Yükle")
+                    OutlinedButton(
+                        onClick = {
+                            createForCommunity = true
+                            showCreateDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Topluluğa Tema Yükle", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = { startQrScan() },
+                        enabled = !importing && !qrBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("QR Kod Tara", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
 
-                // --- URL / JSON import ---
+                // --- Search, category filter and sorting ---
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Temalarda ara") },
+                    placeholder = { Text("Tema adı, açıklama veya kategori") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Kategori",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categoryOptions.forEach { (key, label) ->
+                        val selected = selectedCategory == key
+                        if (selected) {
+                            Button(onClick = { selectedCategory = key }) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { selectedCategory = key }) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Sıralama",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    sortOptions.forEach { (key, label) ->
+                        val selected = sortMode == key
+                        if (selected) {
+                            Button(onClick = { sortMode = key }) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { sortMode = key }) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+                if (filtersActive) {
+                    Text(
+                        "Filtre etkin: ${categoryOptions.firstOrNull { it.first == selectedCategory }?.second ?: "Tümü"}" +
+                            (if (searchQuery.isNotBlank()) " • Arama: \"${searchQuery.trim()}\"" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+
+                // --- URL / JSON / link import ---
                 Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
                             stringResource(R.string.custom_theme_import_title),
                             style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            "HTTPS adresi, tema JSON'u, openboard://theme/... bağlantısı veya QR kod içeriği yapıştırın.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
@@ -221,32 +554,7 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Button(
-                            onClick = {
-                                if (importing) return@Button
-                                scope.launch {
-                                    importing = true
-                                    val res = runCatching {
-                                        val theme = PresetThemeRepository.importThemeFromInput(importInput)
-                                        PresetThemeRepository.saveCustomTheme(context, theme)
-                                        theme
-                                    }
-                                    importing = false
-                                    res.onSuccess { theme ->
-                                        importInput = ""
-                                        reloadLocalData()
-                                        val msg = context.getString(R.string.custom_theme_imported, theme.name)
-                                        status = msg
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                    }.onFailure { err ->
-                                        val msg = context.getString(
-                                            R.string.preset_themes_apply_error,
-                                            PresetThemeRepository.friendlyError(context, err)
-                                        )
-                                        status = msg
-                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
+                            onClick = { importThemePayload(importInput, "İçe aktarma") },
                             enabled = !importing && importInput.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -259,13 +567,13 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                 }
 
                 // --- User-created themes ---
-                if (privateThemes.isNotEmpty()) {
+                if (filteredPrivateThemes.isNotEmpty()) {
                     Text(
                         stringResource(R.string.custom_themes_section),
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    sortedByBadge(privateThemes).forEach { theme ->
+                    filteredPrivateThemes.forEach { theme ->
                         UserThemeCard(
                             theme = theme,
                             badge = badgeFor(theme.id),
@@ -306,6 +614,7 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                                     Toast.makeText(context, R.string.custom_theme_json_copied, Toast.LENGTH_SHORT).show()
                                 }
                             },
+                            onShowQr = { showQrForTheme(theme) },
                             onSendCommunity = {
                                 if (sendingId != null) return@UserThemeCard
                                 scope.launch {
@@ -334,63 +643,66 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                 }
 
                 // --- Community gallery ---
-                Text(
-                    "Topluluk Temaları",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-                Text(
-                    "Kullanıcıların paylaştığı temalar. Yıldız ver, yorum yaz ve en beğenilen temaları keşfet.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                if (communityThemes.isEmpty()) {
-                    Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                        Text(
-                            "Henüz topluluk teması yok. \"Topluluğa Tema Yükle\" ile ilk temayı sen paylaşabilirsin.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                } else {
-                    sortedByBadge(communityThemes).forEach { theme ->
-                        UserThemeCard(
-                            theme = theme,
-                            badge = badgeFor(theme.id),
-                            stats = PresetThemeRepository.mergedStats(theme, stats[theme.id]),
-                            isApplying = applyingId == theme.id,
-                            isBusy = applyingId != null,
-                            isSending = sendingId == theme.id,
-                            isCommunity = true,
-                            onStatsChanged = { reloadLocalData() },
-                            onApply = { applyThemeWithFeedback(theme) },
-                            onDelete = {
-                                PresetThemeRepository.deleteCustomTheme(context, theme.id)
-                                reloadLocalData()
-                                status = context.getString(R.string.custom_theme_deleted)
-                            },
-                            onCopyJson = {
-                                val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText(theme.name, jsonText))
-                                status = context.getString(R.string.custom_theme_json_copied)
-                            },
-                            onShareJson = {
-                                val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, theme.name)
-                                    putExtra(Intent.EXTRA_TEXT, jsonText)
-                                }
-                                runCatching {
-                                    context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.custom_theme_share_title))
-                                    )
-                                }
-                            },
-                            onSendCommunity = {}
-                        )
+                if (filteredCommunityThemes.isNotEmpty() || !filtersActive) {
+                    Text(
+                        "Topluluk Temaları",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    Text(
+                        "Kullanıcıların paylaştığı temalar. Yıldız ver, yorum yaz ve en beğenilen temaları keşfet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    if (filteredCommunityThemes.isEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                            Text(
+                                "Henüz topluluk teması yok. \"Topluluğa Tema Yükle\" ile ilk temayı sen paylaşabilirsin.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    } else {
+                        filteredCommunityThemes.forEach { theme ->
+                            UserThemeCard(
+                                theme = theme,
+                                badge = badgeFor(theme.id),
+                                stats = PresetThemeRepository.mergedStats(theme, stats[theme.id]),
+                                isApplying = applyingId == theme.id,
+                                isBusy = applyingId != null,
+                                isSending = sendingId == theme.id,
+                                isCommunity = true,
+                                onStatsChanged = { reloadLocalData() },
+                                onApply = { applyThemeWithFeedback(theme) },
+                                onDelete = {
+                                    PresetThemeRepository.deleteCustomTheme(context, theme.id)
+                                    reloadLocalData()
+                                    status = context.getString(R.string.custom_theme_deleted)
+                                },
+                                onCopyJson = {
+                                    val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(ClipData.newPlainText(theme.name, jsonText))
+                                    status = context.getString(R.string.custom_theme_json_copied)
+                                },
+                                onShareJson = {
+                                    val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, theme.name)
+                                        putExtra(Intent.EXTRA_TEXT, jsonText)
+                                    }
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent.createChooser(send, context.getString(R.string.custom_theme_share_title))
+                                        )
+                                    }
+                                },
+                                onShowQr = { showQrForTheme(theme) },
+                                onSendCommunity = {}
+                            )
+                        }
                     }
                 }
 
@@ -414,14 +726,26 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                     }
                 } else if (themes.isEmpty()) {
                     Text(stringResource(R.string.preset_themes_empty), style = MaterialTheme.typography.bodyMedium)
+                } else if (filteredRemoteThemes.isEmpty()) {
+                    Text(
+                        "Aramanıza veya seçtiğiniz kategoriye uygun tema bulunamadı.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
-                    sortedByBadge(themes).forEach { theme ->
+                    filteredRemoteThemes.forEach { theme ->
                         Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                             Column(Modifier.padding(12.dp)) {
                                 ThemePreviewCardImage(theme)
                                 Spacer(Modifier.height(10.dp))
                                 ThemeBadge(badgeFor(theme.id))
                                 Text(theme.name, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Kategori: ${PresetThemeRepository.categoryLabel(PresetThemeRepository.categoryOf(theme))}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
                                 if (theme.description.isNotBlank()) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(theme.description, style = MaterialTheme.typography.bodySmall)
@@ -442,6 +766,14 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                                         if (applyingId == theme.id) stringResource(R.string.preset_themes_applying)
                                         else stringResource(R.string.preset_themes_apply)
                                     )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = { showQrForTheme(theme) },
+                                    enabled = !qrBusy,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("QR Kod ile Paylaş")
                                 }
                             }
                         }
@@ -667,6 +999,7 @@ private fun UserThemeCard(
     onDelete: () -> Unit,
     onCopyJson: () -> Unit,
     onShareJson: () -> Unit,
+    onShowQr: () -> Unit,
     onSendCommunity: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -675,6 +1008,12 @@ private fun UserThemeCard(
             Spacer(Modifier.height(10.dp))
             ThemeBadge(badge)
             Text(theme.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Kategori: ${PresetThemeRepository.categoryLabel(PresetThemeRepository.categoryOf(theme))}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 2.dp)
+            )
             if (theme.description.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(theme.description, style = MaterialTheme.typography.bodySmall)
@@ -710,6 +1049,9 @@ private fun UserThemeCard(
                 }
                 OutlinedButton(onClick = onShareJson, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.custom_theme_share_json), style = MaterialTheme.typography.labelSmall)
+                }
+                OutlinedButton(onClick = onShowQr, modifier = Modifier.weight(1f)) {
+                    Text("QR Kod", style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(Modifier.height(6.dp))

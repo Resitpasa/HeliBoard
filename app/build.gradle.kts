@@ -152,6 +152,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.8")
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
     implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors, newer requires minSdk 23
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0") // QR code generation and scanning for theme sharing
 
     // test
     testImplementation(kotlin("test"))

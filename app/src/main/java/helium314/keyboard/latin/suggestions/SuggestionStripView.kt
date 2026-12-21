@@ -6,6 +6,8 @@
 package helium314.keyboard.latin.suggestions
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
@@ -17,16 +19,20 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
@@ -44,6 +50,7 @@ import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.suggestions.StickerSuggestionProvider
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.createToolbarKey
@@ -62,6 +69,7 @@ import helium314.keyboard.latin.utils.onClickToolbarKey
 import helium314.keyboard.latin.utils.onLongClickToolbarKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,17 +87,32 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         fun removeSuggestion(word: String?)
         fun removeExternalSuggestions()
         fun onSwipeDownOnToolbar()
+        fun pickStickerSuggestion(stickerText: String)
     }
 
     private val moreSuggestionsContainer: View
     private val wordViews = ArrayList<TextView>()
     private val debugInfoViews = ArrayList<TextView>()
     private val dividerViews = ArrayList<View>()
+    // Sticker/GIF suggestion row shown in place of the normal word views while a trigger word is typed.
+    private val stickerScroll = HorizontalScrollView(context)
+    private val stickerStrip = LinearLayout(context)
 
     init {
         val inflater = LayoutInflater.from(context)
         inflater.inflate(R.layout.suggestions_strip, this)
         moreSuggestionsContainer = inflater.inflate(R.layout.more_suggestions, null)
+        stickerStrip.orientation = LinearLayout.HORIZONTAL
+        stickerStrip.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.MATCH_PARENT
+        )
+        stickerScroll.addView(stickerStrip)
+        stickerScroll.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.MATCH_PARENT
+        )
+        stickerScroll.isHorizontalScrollBarEnabled = false
 
         val colors = Settings.getValues().mColors
         colors.setBackground(this, ColorType.STRIP_BACKGROUND)
@@ -127,6 +150,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
         LinearLayout.LayoutParams.MATCH_PARENT
     )
+
+    private val stripWrapper: ViewGroup = findViewById(R.id.suggestions_strip_wrapper)
+    private var stickerGifJob: Job? = null
+    private var stickerShowing = false
+    private var currentStickerGroup: StickerSuggestionProvider.StickerGroup? = null
+    private var suppressedStickerWord: String? = null
 
     init {
         val colors = Settings.getValues().mColors
@@ -248,6 +277,103 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         )
         isExternalSuggestionVisible = false
         updateKeys()
+        val typedWord = (suggestions.typedWordInfoOrNull ?: suggestions.typedWordInfo)?.word?.trim().orEmpty()
+        if (typedWord != suppressedStickerWord) suppressedStickerWord = null
+        if (typedWord.isNotEmpty()) applyStickerSuggestions(typedWord)
+    }
+
+    private fun buildStickerChip(text: CharSequence, contentDesc: CharSequence, onClick: () -> Unit): TextView {
+        val textSize = if (text.length <= 2) 24f else 13f
+        val tv = TextView(context)
+        tv.text = text
+        tv.contentDescription = contentDesc
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
+        tv.gravity = Gravity.CENTER
+        tv.maxLines = 2
+        tv.setPadding(12.dpToPx(resources), 4.dpToPx(resources), 12.dpToPx(resources), 4.dpToPx(resources))
+        tv.setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
+        val bg = GradientDrawable()
+        bg.cornerRadius = 12.dpToPx(resources).toFloat()
+        bg.setColor((Settings.getValues().mColors.get(ColorType.KEY_BACKGROUND) and 0x00FFFFFF) or 0x33000000)
+        tv.background = bg
+        tv.setOnClickListener { onClick() }
+        tv.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.MATCH_PARENT
+        ).apply { marginStart = 3.dpToPx(resources); marginEnd = 3.dpToPx(resources) }
+        return tv
+    }
+
+    private fun applyStickerSuggestions(typedWord: String): Boolean {
+        val group = StickerSuggestionProvider.match(typedWord) ?: return false
+        if (suppressedStickerWord != null && suppressedStickerWord == typedWord) return false
+        for (i in 0 until suggestionsStrip.childCount) {
+            suggestionsStrip.getChildAt(i).visibility = View.GONE
+        }
+        stickerGifJob?.cancel()
+        (stickerScroll.parent as? ViewGroup)?.removeView(stickerScroll)
+        stickerStrip.removeAllViews()
+        stickerScroll.scrollTo(0, 0)
+        suggestionsStrip.addView(
+            stickerScroll,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
+        )
+        // Close/revert chip
+        stickerStrip.addView(buildStickerChip("\u2715", "Çıkartma önerilerini kapat") {
+            suppressedStickerWord = typedWord
+            hideStickerRow()
+        })
+        for (sticker in group.stickers) {
+            val chip = buildStickerChip(
+                "${sticker.emoji}\n${sticker.label}",
+                "${sticker.label} çıkartması"
+            ) {
+                listener.pickStickerSuggestion(sticker.insertText)
+            }
+            stickerStrip.addView(chip)
+        }
+        stickerShowing = true
+        currentStickerGroup = group
+        if (toolbarContainer.visibility == View.VISIBLE) {
+            setToolbarVisibility(false)
+        }
+        stickerGifJob = GlobalScope.launch {
+            val urls = withContext(Dispatchers.IO) {
+                StickerSuggestionProvider.searchRemoteGifUrls(group.remoteQuery, 4)
+            }
+            for (url in urls) {
+                if (!stickerShowing || currentStickerGroup !== group) break
+                val bmp = withContext(Dispatchers.IO) {
+                    StickerSuggestionProvider.downloadGifPreview(url)
+                } ?: continue
+                if (!stickerShowing || currentStickerGroup !== group) break
+                val iv = ImageView(context)
+                iv.setImageBitmap(bmp)
+                iv.contentDescription = "${group.key} GIF önerisi"
+                iv.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                val size = 44.dpToPx(resources)
+                iv.layoutParams = LinearLayout.LayoutParams(size, LinearLayout.LayoutParams.MATCH_PARENT).apply {
+                    marginStart = 3.dpToPx(resources)
+                    marginEnd = 3.dpToPx(resources)
+                }
+                val text = group.stickers.firstOrNull()?.insertText ?: group.stickers.first().emoji
+                iv.setOnClickListener { listener.pickStickerSuggestion(text) }
+                stickerStrip.addView(iv)
+            }
+        }
+        return true
+    }
+
+    private fun hideStickerRow() {
+        stickerGifJob?.cancel()
+        stickerGifJob = null
+        (stickerScroll.parent as? ViewGroup)?.removeView(stickerScroll)
+        stickerStrip.removeAllViews()
+        for (i in 0 until suggestionsStrip.childCount) {
+            suggestionsStrip.getChildAt(i).visibility = View.VISIBLE
+        }
+        stickerShowing = false
+        currentStickerGroup = null
     }
 
     fun setExternalSuggestionView(view: View?, addCloseButton: Boolean) {
@@ -302,6 +428,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        stickerGifJob?.cancel()
         dismissMoreSuggestionsPanel()
     }
 
@@ -479,6 +606,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
+        stickerGifJob?.cancel()
+        stickerGifJob = null
+        (stickerScroll.parent as? ViewGroup)?.removeView(stickerScroll)
+        stickerStrip.removeAllViews()
+        stickerShowing = false
+        currentStickerGroup = null
         suggestionsStrip.removeAllViews()
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
         if (!toolbarContainer.isVisible)

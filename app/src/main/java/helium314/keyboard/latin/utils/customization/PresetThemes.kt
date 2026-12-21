@@ -9,6 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.net.Uri
+import android.util.Base64
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Settings
@@ -22,11 +23,15 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.BufferedReader
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 @Serializable
 data class PresetTheme(
@@ -36,6 +41,7 @@ data class PresetTheme(
     val imageUrl: String = "",
     val previewUrl: String = "",
     val colors: Map<String, String> = emptyMap(),
+    val category: String = "",
     val community: Boolean = false,
     // Optional remote statistics; local device statistics are merged on top.
     val downloads: Int = 0,
@@ -516,14 +522,155 @@ object PresetThemeRepository {
             imageUrl = localPath,
             previewUrl = localPath,
             colors = colors,
+            category = CATEGORY_CUSTOM,
         )
     }
 
+    const val CATEGORY_ALL = "all"
+    const val CATEGORY_ANIME = "anime"
+    const val CATEGORY_NATURE = "nature"
+    const val CATEGORY_NEON = "neon"
+    const val CATEGORY_MINIMAL = "minimal"
+    const val CATEGORY_DARK = "dark"
+    const val CATEGORY_CUSTOM = "custom"
+
+    /** Normalizes an explicit category string to one of the known category ids. */
+    fun normalizeCategory(value: String): String {
+        val v = value.trim().lowercase()
+        return when (v) {
+            CATEGORY_ALL, "tümü", "tumu" -> CATEGORY_ALL
+            CATEGORY_ANIME, "anime" -> CATEGORY_ANIME
+            CATEGORY_NATURE, "doğa", "doga", "nature" -> CATEGORY_NATURE
+            CATEGORY_NEON, "neon" -> CATEGORY_NEON
+            CATEGORY_MINIMAL, "minimal" -> CATEGORY_MINIMAL
+            CATEGORY_DARK, "karanlık", "karanlik", "dark" -> CATEGORY_DARK
+            CATEGORY_CUSTOM, "özel", "ozel", "custom" -> CATEGORY_CUSTOM
+            else -> ""
+        }
+    }
+
+    /** Returns the category for a theme, inferring one from its metadata when not set. */
+    fun categoryOf(theme: PresetTheme): String {
+        val explicit = normalizeCategory(theme.category)
+        if (explicit.isNotEmpty() && explicit != CATEGORY_ALL) return explicit
+        if (theme.community || theme.id.startsWith("custom_") || theme.id.startsWith("imported_")) {
+            return CATEGORY_CUSTOM
+        }
+        val text = "${theme.id} ${theme.name} ${theme.description}".lowercase()
+        fun hasAny(vararg words: String) = words.any { text.contains(it) }
+        return when {
+            hasAny("neon", "cyberpunk", "synthwave", "rgb", "glow", "ışıltı", "isilti", "elektrik") -> CATEGORY_NEON
+            hasAny("anime", "manga", "kawaii", "sakura", "pastel", "chibi", "waifu", "shonen") -> CATEGORY_ANIME
+            hasAny("minimal", "monokrom", "sade", "gri", "beyaz", "temiz", "antrasit", "bulut") -> CATEGORY_MINIMAL
+            hasAny("gece", "karanlık", "karanlik", "siyah", "dark", "uzay", "lacivert", "yarısı", "yarisi") -> CATEGORY_DARK
+            hasAny(
+                "orman", "doğa", "doga", "deniz", "okyanus", "gün batımı", "gun batimi", "toprak",
+                "yosun", "bahçe", "bahce", "yaprak", "çiçek", "cicek", "kum", "zeytin", "karpuz",
+                "ananas", "gök", "gok", "bulut", "kar ", "kar_", "menekşe", "menekshe", "zümrüt",
+                "zumrut", "mercan", "sardunya", "krizantem", "lavanta", "nane", "kızıl", "kizil",
+                "mevsim", "seftali", "şeftali", "krem", "vanilya", "kahve", "erik", "karanfil",
+                "safir", "turkuaz", "cam", "göbeği", "gobegi", "fıstık", "fistik", "bahar"
+            ) -> CATEGORY_NATURE
+            else -> CATEGORY_DARK
+        }
+    }
+
+    fun categoryLabel(category: String): String = when (normalizeCategory(category)) {
+        CATEGORY_ANIME -> "Anime"
+        CATEGORY_NATURE -> "Doğa"
+        CATEGORY_NEON -> "Neon"
+        CATEGORY_MINIMAL -> "Minimal"
+        CATEGORY_DARK -> "Karanlık"
+        CATEGORY_CUSTOM -> "Özel"
+        else -> "Tümü"
+    }
+
     fun themeToJson(theme: PresetTheme, shareable: Boolean = false): String {
-        val t = if (shareable && isLocalImagePath(theme.imageUrl)) {
-            theme.copy(imageUrl = "", previewUrl = "")
+        val t = if (shareable) {
+            theme.copy(
+                imageUrl = if (isLocalImagePath(theme.imageUrl)) "" else theme.imageUrl,
+                previewUrl = if (isLocalImagePath(theme.previewUrl)) "" else theme.previewUrl,
+                community = false,
+                downloads = 0,
+                rating = 0.0,
+                ratingCount = 0,
+            )
         } else theme
         return prettyJson.encodeToString(PresetTheme.serializer(), t)
+    }
+
+    const val THEME_LINK_PREFIX = "openboard://theme/"
+
+    /** Encodes a theme as a compact URL-safe payload (gzip + base64url) for QR/deep links. */
+    fun encodeThemePayload(theme: PresetTheme): String {
+        val raw = json.encodeToString(
+            PresetTheme.serializer(), theme.copy(
+                imageUrl = if (isLocalImagePath(theme.imageUrl)) "" else theme.imageUrl,
+                previewUrl = if (isLocalImagePath(theme.previewUrl)) "" else theme.previewUrl,
+                community = false,
+                downloads = 0,
+                rating = 0.0,
+                ratingCount = 0,
+            )
+        ).toByteArray(Charsets.UTF_8)
+        val gzipped = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(raw) }
+        }.toByteArray()
+        val data = if (gzipped.size < raw.size) gzipped else raw
+        return Base64.encodeToString(data, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+    }
+
+    fun buildThemeLink(theme: PresetTheme): String = "$THEME_LINK_PREFIX${encodeThemePayload(theme)}"
+
+    private fun decodePayloadBytes(payload: String): ByteArray? {
+        val variants = listOf(
+            Base64.URL_SAFE or Base64.NO_WRAP,
+            Base64.DEFAULT,
+        )
+        for (flags in variants) {
+            val decoded = runCatching { Base64.decode(payload, flags) }.getOrNull()
+            if (decoded != null) return decoded
+        }
+        return null
+    }
+
+    /** Imports a theme from an openboard://theme/ deep link, QR payload, JSON or HTTPS URL. */
+    suspend fun importThemeFromPayload(input: String): PresetTheme {
+        var raw = input.trim()
+        if (raw.startsWith("openboard://", ignoreCase = true)) {
+            val prefix = THEME_LINK_PREFIX
+            if (raw.startsWith(prefix, ignoreCase = true)) {
+                raw = raw.substring(prefix.length)
+            } else {
+                val slash = raw.indexOf('/', "openboard://".length)
+                if (slash < 0 || slash + 1 >= raw.length) {
+                    throw IllegalArgumentException("Geçersiz tema bağlantısı.")
+                }
+                raw = raw.substring(slash + 1)
+            }
+            raw = raw.substringBefore('#').substringBefore('?')
+            raw = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+            raw = raw.trim()
+        }
+        if (raw.isEmpty()) throw IllegalArgumentException("Tema verisi boş.")
+        if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            return importThemeFromInput(raw)
+        }
+        if (raw.startsWith("{") || raw.startsWith("[")) {
+            return parseThemeJson(raw)
+        }
+        val bytes = decodePayloadBytes(raw)
+        if (bytes != null && bytes.isNotEmpty()) {
+            val isGzip = bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
+            val jsonBytes = if (isGzip) {
+                GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+            } else bytes
+            val text = jsonBytes.toString(Charsets.UTF_8)
+            return parseThemeJson(text)
+        }
+        // Last resort: maybe it was URL-encoded JSON without the prefix
+        val decoded = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+        return parseThemeJson(decoded)
     }
 
     fun parseThemeJson(raw: String): PresetTheme {

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
+import helium314.keyboard.latin.utils.customization.PresetThemeRepository
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.NewDictionaryDialog
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -160,12 +163,58 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         }
 
         if (intent?.action == Intent.ACTION_VIEW) {
-            intent?.data?.let {
-                cachedDictionaryFile.delete()
-                FileUtils.copyContentUriToNewFile(it, this, cachedDictionaryFile)
-                dictUriFlow.value = it
+            val viewData = intent?.data
+            if (viewData != null && viewData.scheme.equals("openboard", ignoreCase = true) &&
+                viewData.host.equals("theme", ignoreCase = true)
+            ) {
+                val rawLink = viewData.toString()
+                intent = null
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val result = runCatching {
+                        val theme = PresetThemeRepository.importThemeFromPayload(rawLink)
+                        PresetThemeRepository.saveCustomTheme(this@SettingsActivity, theme)
+                        theme
+                    }
+                    withContext(Dispatchers.Main) {
+                        result.onSuccess { theme ->
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                "\"${theme.name}\" teması bağlantıdan içe aktarıldı ve uygulanıyor…",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            lifecycleScope.launch {
+                                val applied = runCatching { PresetThemeRepository.applyTheme(this@SettingsActivity, theme) }
+                                applied.onSuccess {
+                                    Toast.makeText(
+                                        this@SettingsActivity,
+                                        "\"${theme.name}\" teması uygulandı.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        this@SettingsActivity,
+                                        "Tema uygulanamadı: ${PresetThemeRepository.friendlyError(this@SettingsActivity, err)}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }.onFailure { err ->
+                            Toast.makeText(
+                                this@SettingsActivity,
+                                "Tema bağlantısı içe aktarılamadı: ${PresetThemeRepository.friendlyError(this@SettingsActivity, err)}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            } else {
+                viewData?.let {
+                    cachedDictionaryFile.delete()
+                    FileUtils.copyContentUriToNewFile(it, this, cachedDictionaryFile)
+                    dictUriFlow.value = it
+                }
+                intent = null
             }
-            intent = null
         }
 
         enableEdgeToEdge()

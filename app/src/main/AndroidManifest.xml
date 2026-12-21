@@ -12,8 +12,11 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
-    <!-- INTERNET is only used by the opt-in AI client, which enforces HTTPS. -->
+    <!-- INTERNET is only used by the opt-in AI client and optional theme/GIF prefetch, which enforce HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- CAMERA is used only for scanning theme QR codes. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application android:label="@string/app_name"
             android:name="helium314.keyboard.latin.App"
@@ -61,6 +64,12 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="openboard" android:host="theme" />
             </intent-filter>
         </activity>
 
