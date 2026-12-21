@@ -123,3 +123,11 @@ Implement autonomously (no permission prompts), fix issues until working, and ke
 - Per-app profile switching currently applies via effective settings/theme lookup; may need explicit keyboard/theme reload trigger on package change for immediate visual update in all cases.
 - Animated "image/GIF loop" background currently uses safe gradient fallback in controller; full GIF decoding/playback can be added later if desired.
 - Macro UI supports text templates; advanced multi-step macro editor/actions can be expanded.
+
+## Progress update (native JNI libraries fix)
+- Crash fix for missing `libjni_latinime.so` / `libjni_latinimegoogle.so`:
+  - OpenBoard repo (`erkserkserks/openboard`) ships only prebuilt `libjni_latinimegoogle.so` in `app/src/main/jniLibs/<abi>/`; `libjni_latinime.so` is compiled from `app/src/main/jni` via ndkBuild.
+  - Downloaded `libjni_latinimegoogle.so` for all 4 ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) from OpenBoard raw GitHub.
+  - Extracted matching `libjni_latinime.so` for all 4 ABIs from official HeliBoard v4.2 release APK (native sources unchanged in this fork; NDK prebuilt toolchain is x86_64 and cannot run on this aarch64 host).
+  - Placed both libraries in `app/src/main/jniLibs/<abi>/` (default Gradle jniLibs source dir, packaged automatically with existing `abiFilters` and `useLegacyPackaging = true`).
+  - Verified with `./gradlew :app:assembleDebug` (using local aapt2 override) — BUILD SUCCESSFUL; APK now contains all 4 ABIs' `libjni_latinime.so` and `libjni_latinimegoogle.so`. Note: Gradle's llvm-strip fails on this host so libs are packaged unstripped (harmless warning).
