@@ -38,6 +38,8 @@ fun MainSettingsScreen(
     onClickGestureTyping: () -> Unit,
     onClickDataGathering: () -> Unit,
     onClickCustomization: () -> Unit,
+    onClickPresetThemes: () -> Unit,
+    onClickComplaint: () -> Unit,
     onClickAdvanced: () -> Unit,
     onClickAppearance: () -> Unit,
     onClickLanguage: () -> Unit,
@@ -80,6 +82,18 @@ fun MainSettingsScreen(
                     name = stringResource(R.string.customization_screen_title),
                     onClick = onClickCustomization,
                     icon = R.drawable.ic_settings_appearance
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.preset_themes_title),
+                    description = stringResource(R.string.preset_themes_summary),
+                    onClick = onClickPresetThemes,
+                    icon = R.drawable.ic_settings_appearance
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.complaint_screen_title),
+                    description = stringResource(R.string.complaint_screen_summary),
+                    onClick = onClickComplaint,
+                    icon = R.drawable.ic_settings_about
                 ) { NextScreenIcon() }
                 if (JniUtils.sHaveGestureLib)
                     Preference(
@@ -130,7 +144,7 @@ private fun PreviewScreen() {
     initPreview(LocalContext.current)
     Theme(previewDark) {
         Surface {
-            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            MainSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         }
     }
 }

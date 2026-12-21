@@ -1,0 +1,56 @@
+[
+  {
+    "id": "bocchi",
+    "name": "Bocchi",
+    "description": "Bocchi temalı canlı renkli klavye arka planı",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/bocchi.jpg",
+    "colors": {
+      "background": "#1B1D2A",
+      "keys": "#343850",
+      "functional_keys": "#4A3F6B",
+      "spacebar": "#343850",
+      "text": "#FFFFFF",
+      "hint_text": "#C7C9E2",
+      "accent": "#FF6FAE",
+      "suggestion_text": "#FFFFFF",
+      "spacebar_text": "#E6E6FF",
+      "gesture": "#FF6FAE"
+    }
+  },
+  {
+    "id": "gece_mor",
+    "name": "Gece Moru",
+    "description": "Koyu mor ve lacivert tonlarında şık bir tema",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/gece_mor.jpg",
+    "colors": {
+      "background": "#0F1533",
+      "keys": "#252C5A",
+      "functional_keys": "#3B2F73",
+      "spacebar": "#252C5A",
+      "text": "#F2F0FF",
+      "hint_text": "#B9B4E6",
+      "accent": "#8A6BFF",
+      "suggestion_text": "#F2F0FF",
+      "spacebar_text": "#DDD8FF",
+      "gesture": "#8A6BFF"
+    }
+  },
+  {
+    "id": "orman_yesili",
+    "name": "Orman Yeşili",
+    "description": "Doğal yeşil tonlarda göz yormayan tema",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/orman_yesili.jpg",
+    "colors": {
+      "background": "#082E2C",
+      "keys": "#1E4B45",
+      "functional_keys": "#145A4A",
+      "spacebar": "#1E4B45",
+      "text": "#F1FFF9",
+      "hint_text": "#A8D8C8",
+      "accent": "#32D296",
+      "suggestion_text": "#F1FFF9",
+      "spacebar_text": "#D7F5EA",
+      "gesture": "#32D296"
+    }
+  }
+]

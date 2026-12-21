@@ -1450,4 +1450,29 @@ New dictionary:
     <string name="label_gesture_end">End</string>
     <string name="toolbar_key_ai">AI assistant</string>
     <string name="toolbar_key_macro">Macros</string>
+
+    <!-- OpenBoard additions -->
+    <string name="app_name">OpenBoard</string>
+    <string name="preset_themes_title">Hazır Temalar</string>
+    <string name="preset_themes_summary">İnternetten hazır klavye temalarını indir ve uygula</string>
+    <string name="complaint_screen_title">Şikayet ve Öneri</string>
+    <string name="complaint_screen_summary">Görüşlerini doğrudan geliştiriciye ilet</string>
+    <string name="preset_themes_loading">Temalar yükleniyor…</string>
+    <string name="preset_themes_empty">Kullanılabilir tema bulunamadı.</string>
+    <string name="preset_themes_load_error">Temalar yüklenemedi: %s</string>
+    <string name="preset_themes_apply">Tek Tıkla İndir ve Uygula</string>
+    <string name="preset_themes_applying">İndiriliyor ve uygulanıyor…</string>
+    <string name="preset_themes_applied">"%s" teması uygulandı.</string>
+    <string name="preset_themes_apply_error">Tema uygulanamadı: %s</string>
+    <string name="complaint_title_label">Başlık</string>
+    <string name="complaint_message_label">Mesaj</string>
+    <string name="complaint_contact_label">İletişim bilgisi (isteğe bağlı)</string>
+    <string name="complaint_send">Gönder</string>
+    <string name="complaint_sending">Gönderiliyor…</string>
+    <string name="complaint_sent">Şikayet ve önerin başarıyla gönderildi. Teşekkürler!</string>
+    <string name="complaint_required">Lütfen başlık ve mesaj alanlarını doldurun.</string>
+    <string name="complaint_error_generic">Gönderim sırasında bir hata oluştu: %s</string>
+    <string name="complaint_error_network">İnternet bağlantısı kurulamadı. Lütfen bağlantını kontrol et.</string>
+    <string name="complaint_error_chat_id">Telegram sohbet kimliği bulunamadı. Lütfen bota /start yazıp tekrar dene.</string>
+    <string name="complaint_error_api">Telegram API hatası: %s</string>
 </resources>

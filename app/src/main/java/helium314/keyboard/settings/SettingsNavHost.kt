@@ -33,6 +33,8 @@ import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.CustomizationScreen
+import helium314.keyboard.settings.screens.PresetThemesScreen
+import helium314.keyboard.settings.screens.ComplaintScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +77,8 @@ fun SettingsNavHost(
                 onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
                 onClickDataGathering = { navController.navigate(SettingsDestination.DataGathering) },
                 onClickCustomization = { navController.navigate(SettingsDestination.Customization) },
+                onClickPresetThemes = { navController.navigate(SettingsDestination.PresetThemes) },
+                onClickComplaint = { navController.navigate(SettingsDestination.Complaint) },
                 onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
                 onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
                 onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
@@ -97,6 +101,12 @@ fun SettingsNavHost(
         }
         composable(SettingsDestination.Customization) {
             CustomizationScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.PresetThemes) {
+            PresetThemesScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.Complaint) {
+            ComplaintScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
@@ -156,6 +166,8 @@ object SettingsDestination {
     const val Preferences = "preferences"
     const val Toolbar = "toolbar"
     const val Customization = "customization"
+    const val PresetThemes = "preset_themes"
+    const val Complaint = "complaint"
     const val GestureTyping = "gesture_typing"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)

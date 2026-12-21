@@ -139,6 +139,33 @@ object CustomizationManager {
 
     fun newMacroId(): String = UUID.randomUUID().toString()
 
+    // --- Preset themes downloaded from the remote theme repository ---
+    private const val PREF_APPLIED_PRESET_THEME_ID = "applied_preset_theme_id"
+    private const val PREF_APPLIED_PRESET_THEME_NAME = "applied_preset_theme_name"
+    private const val PREF_APPLIED_PRESET_THEME_COLORS = "applied_preset_theme_colors"
+    private const val PREF_APPLIED_PRESET_THEME_IMAGE = "applied_preset_theme_image"
+
+    fun saveAppliedPresetTheme(
+        context: Context,
+        themeId: String,
+        themeName: String,
+        colorsJson: String,
+        imagePath: String,
+    ) {
+        DeviceProtectedUtils.getSharedPreferences(context).edit()
+            .putString(PREF_APPLIED_PRESET_THEME_ID, themeId)
+            .putString(PREF_APPLIED_PRESET_THEME_NAME, themeName)
+            .putString(PREF_APPLIED_PRESET_THEME_COLORS, colorsJson)
+            .putString(PREF_APPLIED_PRESET_THEME_IMAGE, imagePath)
+            .apply()
+    }
+
+    fun getAppliedPresetThemeId(context: Context): String? =
+        DeviceProtectedUtils.getSharedPreferences(context).getString(PREF_APPLIED_PRESET_THEME_ID, null)
+
+    fun getAppliedPresetThemeName(context: Context): String? =
+        DeviceProtectedUtils.getSharedPreferences(context).getString(PREF_APPLIED_PRESET_THEME_NAME, null)
+
     fun effectiveToolbarPref(prefKey: String, default: String): String {
         val c = appContext ?: return default
         val p = activeProfile(c) ?: return DeviceProtectedUtils.getSharedPreferences(c).getString(prefKey, default) ?: default

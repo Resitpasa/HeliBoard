@@ -131,3 +131,12 @@ Implement autonomously (no permission prompts), fix issues until working, and ke
   - Extracted matching `libjni_latinime.so` for all 4 ABIs from official HeliBoard v4.2 release APK (native sources unchanged in this fork; NDK prebuilt toolchain is x86_64 and cannot run on this aarch64 host).
   - Placed both libraries in `app/src/main/jniLibs/<abi>/` (default Gradle jniLibs source dir, packaged automatically with existing `abiFilters` and `useLegacyPackaging = true`).
   - Verified with `./gradlew :app:assembleDebug` (using local aapt2 override) — BUILD SUCCESSFUL; APK now contains all 4 ABIs' `libjni_latinime.so` and `libjni_latinimegoogle.so`. Note: Gradle's llvm-strip fails on this host so libs are packaged unstripped (harmless warning).
+
+## Progress update (OpenBoard re-brand, preset themes, Telegram complaints)
+- Rebranded app name to OpenBoard: added `app_name` in `values/strings.xml` and `values-tr/strings.xml`, updated `english_ime_name` and manifest labels to `@string/app_name`.
+- Replaced launcher icons for all mipmap densities (`ic_launcher.png`, `ic_launcher_round.png`) from `bocchi_icon.jpg`; adaptive icon layers now use `drawable-nodpi/ic_launcher_background.png` and `ic_launcher_foreground.png`.
+- Added visible entries in `MainSettingsScreen` + nav routes/screens:
+  - `PresetThemesScreen` (fetches `https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/index.json`, one-tap download/apply image as keyboard background, saves colors as user theme in prefs and via `CustomizationManager.saveAppliedPresetTheme`).
+  - `ComplaintScreen` + `ComplaintConfig.kt` (Telegram Bot API sendMessage over HTTPS in coroutines, auto getUpdates chat id fallback; CHAT_ID filled from getUpdates).
+- Added `themes/index.json` with 3 sample themes and sample images under `themes/images/`.
+- Verified `./gradlew :app:assembleDebug --stacktrace -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` succeeds.
