@@ -234,4 +234,37 @@ object Defaults {
     const val PREF_AI_LAST_PROMPT_TEMPLATE = "proofread"
 
     const val PREF_MACROS_JSON = "[]"
+
+    // --- Advanced extra customization defaults (safe/opt-in) ---
+    const val PREF_AUTO_PALETTE_ENABLED = false
+    const val PREF_KEY_SHAPE = "rounded" // square, rounded, capsule, hexagon
+    const val PREF_KEY_RGB_ENABLED = false
+    const val PREF_KEY_RGB_SPEED = 50 // 0..100
+    const val PREF_GLASS_MODE_ENABLED = false
+    const val PREF_GLASS_BLUR = 20 // 0..100
+    const val PREF_GLASS_ALPHA = 45 // 0..100
+    const val PREF_KEY_PREVIEW_ENABLED = true
+    const val PREF_KEY_PREVIEW_SIZE = "normal" // small, normal, large
+    const val PREF_KEY_PREVIEW_STYLE = "rounded" // rounded, square, bubble
+    const val PREF_SOUND_PACK = "default" // default, blue_switch, brown_switch, red_switch, pop, typewriter
+    const val PREF_SOUND_PACK_VOLUME = 70 // 0..100
+    const val PREF_VIBRATION_PATTERN = "default" // default, soft, double_tap, mechanical
+    const val PREF_FONT_FAMILY = "system" // system, monospace, serif, cursive
+    const val PREF_FONT_WEIGHT = 400 // 100..900
+    const val PREF_KEYBOARD_TOTAL_HEIGHT = 100 // 60..150 (%)
+    const val PREF_KEY_GAP_CUSTOM = 100 // 0..300 (%)
+    const val PREF_ROW_GAP = 100 // 0..300 (%)
+    const val PREF_ONE_HANDED_CUSTOM_ENABLED = false
+    const val PREF_ONE_HANDED_SIDE = "left" // left, right
+    const val PREF_ONE_HANDED_TILT = 0 // 0..25 degrees
+    const val PREF_ONE_HANDED_SCALE_CUSTOM = 85 // 50..100 (%)
+    const val PREF_QUICK_STRIP_ENABLED = false
+    const val PREF_QUICK_STRIP_ITEMS = "Merhaba|Nasılsın?|Teşekkürler"
+    const val PREF_QUICK_STRIP_HEIGHT = 100 // 60..180 (%)
+    const val PREF_KEYBOARD_TRANSPARENCY = 0 // 0..100
+    const val PREF_BACKGROUND_DIM = 20 // 0..100
+    const val PREF_BACKGROUND_BLUR = 0 // 0..100
+    const val PREF_ENTER_KEY_STYLE = "arrow" // arrow, text, new_line
+    const val PREF_SUGGESTION_BAR_VISIBLE = true
+    const val PREF_SUGGESTION_BAR_HEIGHT = 100 // 60..160 (%)
 }

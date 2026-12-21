@@ -232,6 +232,39 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
 
     public static final String PREF_MACROS_JSON = "macros_json";
 
+    // Advanced customization (extra HeliBoard features)
+    public static final String PREF_AUTO_PALETTE_ENABLED = "auto_palette_enabled";
+    public static final String PREF_KEY_SHAPE = "key_shape";
+    public static final String PREF_KEY_RGB_ENABLED = "key_rgb_enabled";
+    public static final String PREF_KEY_RGB_SPEED = "key_rgb_speed";
+    public static final String PREF_GLASS_MODE_ENABLED = "glass_mode_enabled";
+    public static final String PREF_GLASS_BLUR = "glass_blur";
+    public static final String PREF_GLASS_ALPHA = "glass_alpha";
+    public static final String PREF_KEY_PREVIEW_ENABLED = "key_preview_enabled";
+    public static final String PREF_KEY_PREVIEW_SIZE = "key_preview_size";
+    public static final String PREF_KEY_PREVIEW_STYLE = "key_preview_style";
+    public static final String PREF_SOUND_PACK = "sound_pack";
+    public static final String PREF_SOUND_PACK_VOLUME = "sound_pack_volume";
+    public static final String PREF_VIBRATION_PATTERN = "vibration_pattern";
+    public static final String PREF_FONT_FAMILY = "custom_font_family";
+    public static final String PREF_FONT_WEIGHT = "custom_font_weight";
+    public static final String PREF_KEYBOARD_TOTAL_HEIGHT = "keyboard_total_height";
+    public static final String PREF_KEY_GAP_CUSTOM = "key_gap_custom";
+    public static final String PREF_ROW_GAP = "row_gap";
+    public static final String PREF_ONE_HANDED_CUSTOM_ENABLED = "one_handed_custom_enabled";
+    public static final String PREF_ONE_HANDED_SIDE = "one_handed_side";
+    public static final String PREF_ONE_HANDED_TILT = "one_handed_tilt";
+    public static final String PREF_ONE_HANDED_SCALE_CUSTOM = "one_handed_scale_custom";
+    public static final String PREF_QUICK_STRIP_ENABLED = "quick_strip_enabled";
+    public static final String PREF_QUICK_STRIP_ITEMS = "quick_strip_items";
+    public static final String PREF_QUICK_STRIP_HEIGHT = "quick_strip_height";
+    public static final String PREF_KEYBOARD_TRANSPARENCY = "keyboard_transparency";
+    public static final String PREF_BACKGROUND_DIM = "background_dim";
+    public static final String PREF_BACKGROUND_BLUR = "background_blur";
+    public static final String PREF_ENTER_KEY_STYLE = "enter_key_style";
+    public static final String PREF_SUGGESTION_BAR_VISIBLE = "suggestion_bar_visible";
+    public static final String PREF_SUGGESTION_BAR_HEIGHT = "suggestion_bar_height";
+
     // Emoji
     public static final String PREF_EMOJI_MAX_SDK = "emoji_max_sdk";
     public static final String PREF_RECENT_EMOJIS = "recent_emojis";

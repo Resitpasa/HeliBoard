@@ -2,6 +2,7 @@ package helium314.keyboard.settings.screens
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,8 +41,6 @@ import helium314.keyboard.latin.utils.customization.PerAppProfile
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
-import helium314.keyboard.settings.Setting
-import helium314.keyboard.settings.preferences.ListPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
 
 @Composable
@@ -48,63 +48,327 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
     val ctx = LocalContext.current
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.customization_screen_title),
+        title = "Özelleştirme ve Gelişmiş Ayarlar",
         settings = emptyList<Any?>(),
         content = {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Text(stringResource(R.string.keyboard_animations_title), style = MaterialTheme.typography.titleMedium)
-                Setting(
-                    ctx, Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
-                    R.string.keyboard_animations_title, R.string.keyboard_animations_summary
-                ) { SwitchPreference(it, Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED) }.Preference()
-                SimpleChoice(stringResource(R.string.customization_key_press_animation), Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, KeyAnimationStyle.ALL)
-                IntPref(stringResource(R.string.customization_intensity), Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
-                IntPref(stringResource(R.string.customization_speed), Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
+                // ------------------------------------------------ Animations / background
+                SectionHeader(
+                    "Klavye Animasyonları",
+                    "Arka plan ve tuş basış animasyonlarını tek anahtarla açıp kapatın. Varsayılan olarak kapalıdır ve pil dostudur."
+                )
+                TogglePref(
+                    "Animasyonları etkinleştir",
+                    "Hareketli arka plan ve tuş efektleri için genel ana anahtar.",
+                    Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
+                    Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED
+                )
+                ChoicePref(
+                    "Tuş basış efekti",
+                    Settings.PREF_KEY_PRESS_ANIMATION_STYLE,
+                    Defaults.PREF_KEY_PRESS_ANIMATION_STYLE,
+                    listOf(
+                        "Kapalı" to KeyAnimationStyle.NONE,
+                        "Dalga (ripple)" to KeyAnimationStyle.RIPPLE,
+                        "Neon parlama" to KeyAnimationStyle.NEON_GLOW,
+                        "Zıplama" to KeyAnimationStyle.SCALE_BOUNCE,
+                        "Solma dalgası" to KeyAnimationStyle.FADE_WAVE,
+                        "Çoklu dalga" to KeyAnimationStyle.WAVE,
+                        "Parçacık patlaması" to KeyAnimationStyle.PARTICLE_BURST,
+                        "3B basma derinliği" to KeyAnimationStyle.DEPTH_3D
+                    )
+                )
+                IntField("Efekt yoğunluğu (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
+                IntField("Efekt hızı (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
 
-                Spacer(Modifier.height(8.dp))
-                Setting(
-                    ctx, Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
-                    R.string.animated_background_title, R.string.animated_background_summary
-                ) { SwitchPreference(it, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED) }.Preference()
-                SimpleChoice(stringResource(R.string.customization_background_type), Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, AnimatedBackgroundType.ALL)
-                IntPref(stringResource(R.string.customization_background_speed), Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
-                IntPref(stringResource(R.string.customization_background_intensity), Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
-                Setting(
-                    ctx, Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
-                    R.string.animated_background_reduce_motion_battery_saver
-                ) { SwitchPreference(it, Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER) }.Preference()
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Hareketli Arka Plan",
+                    "Gradyan akışı, yıldız/parçacık veya GIF tabanlı hareketli arka plan seçin; hız ve yoğunluk ayarlarını yapın."
+                )
+                TogglePref(
+                    "Hareketli arka planı etkinleştir",
+                    "Klavye arkasında animasyonlu bir katman gösterir.",
+                    Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
+                    Defaults.PREF_ANIMATED_BACKGROUND_ENABLED
+                )
+                ChoicePref(
+                    "Hareketli arka plan türü",
+                    Settings.PREF_ANIMATED_BACKGROUND_TYPE,
+                    Defaults.PREF_ANIMATED_BACKGROUND_TYPE,
+                    listOf(
+                        "Gradyan akışı" to AnimatedBackgroundType.GRADIENT,
+                        "Parçacık" to AnimatedBackgroundType.PARTICLES,
+                        "Yıldızlar" to AnimatedBackgroundType.STARS,
+                        "GIF" to AnimatedBackgroundType.GIF,
+                        "Döngü" to AnimatedBackgroundType.IMAGE_LOOP,
+                        "Kapalı" to AnimatedBackgroundType.NONE
+                    )
+                )
+                IntField("Arka plan hızı (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
+                IntField("Arka plan yoğunluğu (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
+                TextPref(
+                    "GIF / arka plan dosya yolu",
+                    "GIF türü için cihazdaki .gif dosyasının tam yolunu yazın; bulunamazsa güvenli olarak gradyan gösterilir.",
+                    Settings.PREF_ANIMATED_BACKGROUND_URI,
+                    Defaults.PREF_ANIMATED_BACKGROUND_URI
+                )
+                TogglePref(
+                    "Pil tasarrufunda hareketi azalt",
+                    "Güç tasarrufu açıkken animasyonları otomatik olarak duraklatır.",
+                    Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+                    Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER
+                )
+                TogglePref(
+                    "Arka plan resminden otomatik renk paleti",
+                    "Dynamic/Auto Palette: arka plan görselinin baskın renklerini klavye paletine dönüştürmeyi dener; başarısız olursa mevcut renkler korunur.",
+                    Settings.PREF_AUTO_PALETTE_ENABLED,
+                    Defaults.PREF_AUTO_PALETTE_ENABLED
+                )
 
+                // ------------------------------------------------ Key shape / RGB / touch
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Tuş Görünümü, Renkler ve Dokunma Efektleri",
+                    "Tuş şekli, gökkuşağı/RGB renk modu ve basışta parçacık, dalga, neon, 3B derinlik gibi efektleri özelleştirin."
+                )
+                ChoicePref(
+                    "Tuş şekli",
+                    Settings.PREF_KEY_SHAPE,
+                    Defaults.PREF_KEY_SHAPE,
+                    listOf(
+                        "Kare" to "square",
+                        "Yuvarlak" to "rounded",
+                        "Kapsül" to "capsule",
+                        "Altıgen" to "hexagon"
+                    )
+                )
+                TogglePref(
+                    "Tuş başına RGB / gökkuşağı gradyan modu",
+                    "Klavye üzerinde hareketli gökkuşağı renk tonları uygular.",
+                    Settings.PREF_KEY_RGB_ENABLED,
+                    Defaults.PREF_KEY_RGB_ENABLED
+                )
+                IntField("RGB renk hızı (0-100)", Settings.PREF_KEY_RGB_SPEED, Defaults.PREF_KEY_RGB_SPEED)
+
+                // ------------------------------------------------ Glass / transparency
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Buzlu Cam / Glassmorphism",
+                    "Yarı saydam ve bulanık klavye görünümü için cam efektini ve saydamlık oranlarını ayarlayın."
+                )
+                TogglePref(
+                    "Buzlu cam (glassmorphism) modu",
+                    "Klavyeye blur ve saydamlık hissi veren cam efektini etkinleştirir.",
+                    Settings.PREF_GLASS_MODE_ENABLED,
+                    Defaults.PREF_GLASS_MODE_ENABLED
+                )
+                IntField("Cam bulanıklığı (0-100)", Settings.PREF_GLASS_BLUR, Defaults.PREF_GLASS_BLUR)
+                IntField("Cam saydamlığı (0-100)", Settings.PREF_GLASS_ALPHA, Defaults.PREF_GLASS_ALPHA)
+                IntField("Klavye saydamlığı (0-100)", Settings.PREF_KEYBOARD_TRANSPARENCY, Defaults.PREF_KEYBOARD_TRANSPARENCY)
+                IntField("Arka plan karartma (0-100)", Settings.PREF_BACKGROUND_DIM, Defaults.PREF_BACKGROUND_DIM)
+                IntField("Arka plan bulanıklığı (0-100)", Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR)
+
+                // ------------------------------------------------ Key preview popup
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Tuş Basış Balonu (Harf Önizleme)",
+                    "Tuşa basıldığında büyütülmüş harf balonunu göster veya gizle; boyut ve stilini seç."
+                )
+                TogglePref(
+                    "Harf balonunu göster",
+                    "Kapalıyken tuş basışında büyütülmüş önizleme balonu gösterilmez.",
+                    Settings.PREF_KEY_PREVIEW_ENABLED,
+                    Defaults.PREF_KEY_PREVIEW_ENABLED
+                )
+                ChoicePref(
+                    "Balon boyutu",
+                    Settings.PREF_KEY_PREVIEW_SIZE,
+                    Defaults.PREF_KEY_PREVIEW_SIZE,
+                    listOf("Küçük" to "small", "Normal" to "normal", "Büyük" to "large")
+                )
+                ChoicePref(
+                    "Balon stili",
+                    Settings.PREF_KEY_PREVIEW_STYLE,
+                    Defaults.PREF_KEY_PREVIEW_STYLE,
+                    listOf("Yuvarlak" to "rounded", "Kare" to "square", "Konuşma balonu" to "bubble")
+                )
+
+                // ------------------------------------------------ Sound / vibration
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Mekanik Klavye Ses ve Titreşim Paketleri",
+                    "Blue/Brown/Red switch, pop ve daktilo sesleri ile çift tık, yumuşak ve mekanik titreşim desenleri."
+                )
+                ChoicePref(
+                    "Mekanik ses paketi",
+                    Settings.PREF_SOUND_PACK,
+                    Defaults.PREF_SOUND_PACK,
+                    listOf(
+                        "Varsayılan" to "default",
+                        "Blue Switch" to "blue_switch",
+                        "Brown Switch" to "brown_switch",
+                        "Red Switch" to "red_switch",
+                        "Pop" to "pop",
+                        "Daktilo" to "typewriter"
+                    )
+                )
+                IntField("Ses paketi seviyesi (0-100)", Settings.PREF_SOUND_PACK_VOLUME, Defaults.PREF_SOUND_PACK_VOLUME)
+                ChoicePref(
+                    "Titreşim deseni",
+                    Settings.PREF_VIBRATION_PATTERN,
+                    Defaults.PREF_VIBRATION_PATTERN,
+                    listOf(
+                        "Varsayılan" to "default",
+                        "Yumuşak" to "soft",
+                        "Çift tık" to "double_tap",
+                        "Mekanik" to "mechanical"
+                    )
+                )
+
+                // ------------------------------------------------ Font
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Yazı Tipi Ayarları",
+                    "Klavye harfleri için sistem, monospace, serif veya el yazısı stilini ve kalınlığı seçin."
+                )
+                ChoicePref(
+                    "Yazı tipi ailesi",
+                    Settings.PREF_FONT_FAMILY,
+                    Defaults.PREF_FONT_FAMILY,
+                    listOf(
+                        "Sistem" to "system",
+                        "Monospace" to "monospace",
+                        "Serif" to "serif",
+                        "El yazısı" to "cursive"
+                    )
+                )
+                IntField("Yazı kalınlığı (100-900)", Settings.PREF_FONT_WEIGHT, Defaults.PREF_FONT_WEIGHT, 100..900)
+
+                // ------------------------------------------------ Sizing
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Boyut ve Aralık İnce Ayarı",
+                    "Klavyenin toplam yüksekliğini, tuş aralıklarını ve satır aralıklarını yüzde olarak ince ayarlayın."
+                )
+                IntField("Toplam klavye yüksekliği (%)", Settings.PREF_KEYBOARD_TOTAL_HEIGHT, Defaults.PREF_KEYBOARD_TOTAL_HEIGHT, 60..150)
+                IntField("Tuş aralığı (%)", Settings.PREF_KEY_GAP_CUSTOM, Defaults.PREF_KEY_GAP_CUSTOM, 0..300)
+                IntField("Satır aralığı (%)", Settings.PREF_ROW_GAP, Defaults.PREF_ROW_GAP, 0..300)
+
+                // ------------------------------------------------ One handed
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Tek Elle Kullanım",
+                    "Klavyeyi sol veya sağ ele göre hizala; eğim ve ölçek değerlerini ayarla."
+                )
+                TogglePref(
+                    "Tek elle kullanım modunu etkinleştir",
+                    "Klavyeyi seçilen tarafa doğru daraltır ve hizalar.",
+                    Settings.PREF_ONE_HANDED_CUSTOM_ENABLED,
+                    Defaults.PREF_ONE_HANDED_CUSTOM_ENABLED
+                )
+                ChoicePref(
+                    "Tek el tarafı",
+                    Settings.PREF_ONE_HANDED_SIDE,
+                    Defaults.PREF_ONE_HANDED_SIDE,
+                    listOf("Sol" to "left", "Sağ" to "right")
+                )
+                IntField("Tek el eğimi (0-25 derece)", Settings.PREF_ONE_HANDED_TILT, Defaults.PREF_ONE_HANDED_TILT, 0..25)
+                IntField("Tek el ölçeği (50-100 %)", Settings.PREF_ONE_HANDED_SCALE_CUSTOM, Defaults.PREF_ONE_HANDED_SCALE_CUSTOM, 50..100)
+
+                // ------------------------------------------------ Quick strip
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Üstte Kaydırılabilir Kısayol / Hızlı Yapıştırma Şeridi",
+                    "Klavyenin üstünde sık kullanılan metinleri tek dokunuşla yapıştırmak için kaydırılabilir bir şerit gösterir."
+                )
+                TogglePref(
+                    "Hızlı kısayol şeridini göster",
+                    "Favori metin ve hızlı yapıştırma öğelerini klavye üstünde gösterir.",
+                    Settings.PREF_QUICK_STRIP_ENABLED,
+                    Defaults.PREF_QUICK_STRIP_ENABLED
+                )
+                TextPref(
+                    "Kısayol öğeleri (| ile ayırın)",
+                    "Örnek: Merhaba|Nasılsın?|Teşekkürler. Öğeler şeritte yatay kaydırılabilir.",
+                    Settings.PREF_QUICK_STRIP_ITEMS,
+                    Defaults.PREF_QUICK_STRIP_ITEMS
+                )
+                IntField("Şerit yüksekliği (%)", Settings.PREF_QUICK_STRIP_HEIGHT, Defaults.PREF_QUICK_STRIP_HEIGHT, 60..180)
+
+                // ------------------------------------------------ Enter / suggestion bar
+                Spacer(Modifier.height(12.dp))
+                SectionHeader(
+                    "Enter Tuşu ve Öneri Çubuğu",
+                    "Enter tuşunda ok, metin veya yeni satır stilini seçin; öneri çubuğunu gösterin/gizleyin ve yüksekliğini ayarlayın."
+                )
+                ChoicePref(
+                    "Enter tuşu stili",
+                    Settings.PREF_ENTER_KEY_STYLE,
+                    Defaults.PREF_ENTER_KEY_STYLE,
+                    listOf("Ok" to "arrow", "Metin" to "text", "Yeni satır" to "new_line")
+                )
+                TogglePref(
+                    "Öneri çubuğunu göster",
+                    "Kelime önerilerinin gösterildiği çubuğu açıp kapatır.",
+                    Settings.PREF_SUGGESTION_BAR_VISIBLE,
+                    Defaults.PREF_SUGGESTION_BAR_VISIBLE
+                )
+                IntField("Öneri çubuğu yüksekliği (%)", Settings.PREF_SUGGESTION_BAR_HEIGHT, Defaults.PREF_SUGGESTION_BAR_HEIGHT, 60..160)
+
+                // ------------------------------------------------ Existing per-app profiles
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.per_app_profiles_title), style = MaterialTheme.typography.titleMedium)
-                Setting(
-                    ctx, Settings.PREF_PER_APP_PROFILES_ENABLED,
-                    R.string.per_app_profiles_title, R.string.per_app_profiles_summary
-                ) { SwitchPreference(it, Defaults.PREF_PER_APP_PROFILES_ENABLED) }.Preference()
+                SectionHeader(
+                    "Uygulama Bazlı Profiller",
+                    "Ön plandaki uygulamaya göre tema, animasyon ve araç çubuğu ayarlarını otomatik uygulayın."
+                )
+                TogglePref(
+                    stringResource(R.string.per_app_profiles_title),
+                    stringResource(R.string.per_app_profiles_summary),
+                    Settings.PREF_PER_APP_PROFILES_ENABLED,
+                    Defaults.PREF_PER_APP_PROFILES_ENABLED
+                )
                 PerAppProfilesEditor()
 
+                // ------------------------------------------------ Existing gestures
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.custom_gestures_title), style = MaterialTheme.typography.titleMedium)
-                Setting(
-                    ctx, Settings.PREF_CUSTOM_GESTURES_ENABLED,
-                    R.string.custom_gestures_title, R.string.custom_gestures_summary
-                ) { SwitchPreference(it, Defaults.PREF_CUSTOM_GESTURES_ENABLED) }.Preference()
-                GestureActionPref(R.string.gesture_border_left, Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)
-                GestureActionPref(R.string.gesture_border_right, Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)
-                GestureActionPref(R.string.gesture_border_top, Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)
-                GestureActionPref(R.string.gesture_border_bottom, Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)
+                SectionHeader(
+                    "Özel Kenar Hareketleri",
+                    "Klavye kenarlarından yapılan kaydırmalara imleç, seçim, geri al, pano veya yapay zeka gibi eylemler atayın."
+                )
+                TogglePref(
+                    stringResource(R.string.custom_gestures_title),
+                    stringResource(R.string.custom_gestures_summary),
+                    Settings.PREF_CUSTOM_GESTURES_ENABLED,
+                    Defaults.PREF_CUSTOM_GESTURES_ENABLED
+                )
+                GestureChoicePref("Sol kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)
+                GestureChoicePref("Sağ kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)
+                GestureChoicePref("Üst kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)
+                GestureChoicePref("Alt kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)
 
+                // ------------------------------------------------ Existing macros
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.customization_macros_title), style = MaterialTheme.typography.titleMedium)
+                SectionHeader(
+                    "Makrolar ve Kısayollar",
+                    "Tarih/saat değişkenleri, pano metni ve çok adımlı hızlı eylem şablonları oluşturup çalıştırın."
+                )
                 Button(onClick = { ctx.startActivity(Intent(ctx, MacroPaletteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                    Text(stringResource(R.string.customization_open_macros))
+                    Text("Makro paletini aç")
                 }
 
+                // ------------------------------------------------ Existing AI
                 Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.ai_settings_title), style = MaterialTheme.typography.titleMedium)
-                Setting(
-                    ctx, Settings.PREF_AI_ENABLED,
-                    R.string.ai_enabled, R.string.ai_enabled_summary
-                ) { SwitchPreference(it, Defaults.PREF_AI_ENABLED) }.Preference()
+                SectionHeader(
+                    "Yapay Zeka Asistanı",
+                    "OpenAI uyumlu özel API adresi, model ve güvenli saklanan API anahtarıyla hızlı yazma araçları."
+                )
+                TogglePref(
+                    stringResource(R.string.ai_enabled),
+                    stringResource(R.string.ai_enabled_summary),
+                    Settings.PREF_AI_ENABLED,
+                    Defaults.PREF_AI_ENABLED
+                )
                 AiSettingsEditor()
             }
         }
@@ -112,70 +376,118 @@ fun CustomizationScreen(onClickBack: () -> Unit) {
 }
 
 @Composable
-private fun SimpleChoice(label: String, key: String, def: String, options: List<String>) {
+private fun SectionHeader(title: String, description: String) {
+    HorizontalDivider(Modifier.padding(bottom = 10.dp))
+    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    Text(
+        description,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun TogglePref(title: String, description: String, key: String, default: Boolean) {
+    SwitchPreference(
+        name = title,
+        key = key,
+        default = default,
+        description = description
+    )
+}
+
+@Composable
+private fun ChoicePref(label: String, key: String, def: String, options: List<Pair<String, String>>) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
-    var value by rememberSaveable { mutableStateOf(prefs.getString(key, def) ?: def) }
-    Text(label, style = MaterialTheme.typography.bodyMedium)
-    @Composable
-    fun optionLabel(opt: String): String = when (opt) {
-        KeyAnimationStyle.NONE, AnimatedBackgroundType.NONE, GestureAction.NONE -> "Kapalı"
-        KeyAnimationStyle.RIPPLE -> "Dalga"
-        KeyAnimationStyle.NEON_GLOW -> "Neon"
-        KeyAnimationStyle.SCALE_BOUNCE -> "Zıplama"
-        KeyAnimationStyle.FADE_WAVE -> "Solma"
-        KeyAnimationStyle.WAVE -> "Dalgacık"
-        AnimatedBackgroundType.GRADIENT -> "Gradyan"
-        AnimatedBackgroundType.PARTICLES -> "Parçacık"
-        AnimatedBackgroundType.IMAGE_LOOP -> "Döngü"
-        else -> opt
-    }
-    Row(modifier = Modifier.fillMaxWidth()) {
-        options.take(4).forEach { opt ->
-            val selected = value == opt
-            val mod = Modifier.padding(end = 4.dp)
-            if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
-            else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
-        }
-    }
-    if (options.size > 4) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            options.drop(4).forEach { opt ->
-                val selected = value == opt
-                val mod = Modifier.padding(end = 4.dp)
-                if (selected) Button(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
-                else OutlinedButton(onClick = { value = opt; prefs.edit { putString(key, opt) } }, modifier = mod) { Text(optionLabel(opt)) }
+    var value by rememberSaveable(key) { mutableStateOf(prefs.getString(key, def) ?: def) }
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+    )
+    options.chunked(2).forEach { rowOptions ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            rowOptions.forEach { (optionLabel, optionValue) ->
+                val selected = value == optionValue
+                val onClick = {
+                    value = optionValue
+                    prefs.edit { putString(key, optionValue) }
+                }
+                if (selected) {
+                    Button(onClick = onClick, modifier = Modifier.weight(1f)) { Text(optionLabel) }
+                } else {
+                    OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(optionLabel) }
+                }
             }
+            if (rowOptions.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun IntPref(label: String, key: String, def: Int) {
+private fun IntField(
+    label: String,
+    key: String,
+    def: Int,
+    range: IntRange = 0..100
+) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
-    var value by rememberSaveable { mutableStateOf(prefs.getInt(key, def).toString()) }
+    var value by rememberSaveable(key) { mutableStateOf(prefs.getInt(key, def).toString()) }
     OutlinedTextField(
         value = value,
-        onValueChange = {
-            value = it.filter { c -> c.isDigit() }
-            value.toIntOrNull()?.coerceIn(0, 100)?.let { v -> prefs.edit { putInt(key, v) } }
+        onValueChange = { raw ->
+            val digits = raw.filter { c -> c.isDigit() }.take(4)
+            value = digits
+            digits.toIntOrNull()?.let { v ->
+                val safe = v.coerceIn(range.first, range.last)
+                prefs.edit { putInt(key, safe) }
+            }
         },
         label = { Text(label) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         singleLine = true
     )
 }
 
 @Composable
-private fun GestureActionPref(labelRes: Int, key: String, def: String) {
+private fun TextPref(label: String, description: String, key: String, def: String) {
     val ctx = LocalContext.current
-    Setting(ctx, key, labelRes) { setting ->
-        ListPreference(setting, GestureAction.ALL.map { actionLabel(ctx, it) to it }, def)
-    }.Preference()
+    val prefs = ctx.prefs()
+    var value by rememberSaveable(key) { mutableStateOf(prefs.getString(key, def) ?: def) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            prefs.edit { putString(key, it) }
+        },
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+    )
+    Text(
+        description,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
 }
 
-private fun actionLabel(ctx: android.content.Context, action: String): String = when (action) {
+@Composable
+private fun GestureChoicePref(label: String, key: String, def: String) {
+    ChoicePref(
+        label,
+        key,
+        def,
+        GestureAction.ALL.map { action -> actionLabel(action) to action }
+    )
+}
+
+private fun actionLabel(action: String): String = when (action) {
     GestureAction.NONE -> "Yok"
     GestureAction.CURSOR_LEFT -> "İmleç sola"
     GestureAction.CURSOR_RIGHT -> "İmleç sağa"
@@ -185,7 +497,7 @@ private fun actionLabel(ctx: android.content.Context, action: String): String = 
     GestureAction.UNDO -> "Geri al"
     GestureAction.REDO -> "Yinele"
     GestureAction.OPEN_CLIPBOARD -> "Panoyu aç"
-    GestureAction.OPEN_AI -> "YZ'yi aç"
+    GestureAction.OPEN_AI -> "Yapay zekayı aç"
     GestureAction.DELETE_WORD -> "Kelime sil"
     GestureAction.HOME -> "Satır başı"
     GestureAction.END -> "Satır sonu"
@@ -199,15 +511,36 @@ private fun PerAppProfilesEditor() {
     var themeColors by rememberSaveable { mutableStateOf("") }
     var toolbarKeys by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
-    val active = CustomizationManager.getActivePackage() ?: stringResource(R.string.customization_active_app_unknown)
-    Text(stringResource(R.string.customization_active_app, active), style = MaterialTheme.typography.bodySmall)
-    OutlinedTextField(value = packageName, onValueChange = { packageName = it }, label = { Text(stringResource(R.string.customization_package_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = themeColors, onValueChange = { themeColors = it }, label = { Text(stringResource(R.string.customization_theme_colors_optional)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = toolbarKeys, onValueChange = { toolbarKeys = it }, label = { Text(stringResource(R.string.customization_toolbar_keys_optional)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    Row {
+    val active = CustomizationManager.getActivePackage() ?: "bilinmiyor"
+    Text("Aktif uygulama: $active", style = MaterialTheme.typography.bodySmall)
+    OutlinedTextField(
+        value = packageName,
+        onValueChange = { packageName = it },
+        label = { Text("Paket adı (örn. com.whatsapp)") },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+    )
+    OutlinedTextField(
+        value = themeColors,
+        onValueChange = { themeColors = it },
+        label = { Text("Tema renk adı (isteğe bağlı)") },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+    )
+    OutlinedTextField(
+        value = toolbarKeys,
+        onValueChange = { toolbarKeys = it },
+        label = { Text("Araç çubuğu tuşları (isteğe bağlı)") },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true
+    )
+    Row(Modifier.padding(top = 4.dp)) {
         Button(onClick = {
             val pkg = packageName.trim()
-            if (pkg.isBlank()) { status = ctx.getString(R.string.customization_package_required); return@Button }
+            if (pkg.isBlank()) {
+                status = "Paket adı gerekli"
+                return@Button
+            }
             val profile = PerAppProfile(
                 packageName = pkg,
                 enabled = true,
@@ -218,17 +551,23 @@ private fun PerAppProfilesEditor() {
                 animatedBackgroundType = ctx.prefs().getString(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE),
             )
             CustomizationManager.upsertProfile(ctx, profile)
-            status = ctx.getString(R.string.customization_profile_saved, pkg)
-        }) { Text(stringResource(R.string.customization_save_profile)) }
+            status = "Profil kaydedildi: $pkg"
+        }) { Text("Profili kaydet") }
         Spacer(Modifier.padding(4.dp))
         OutlinedButton(onClick = {
             val pkg = packageName.trim()
-            if (pkg.isNotBlank()) { CustomizationManager.removeProfile(ctx, pkg); status = ctx.getString(R.string.customization_profile_removed, pkg) }
-        }) { Text(stringResource(R.string.customization_remove_profile)) }
+            if (pkg.isNotBlank()) {
+                CustomizationManager.removeProfile(ctx, pkg)
+                status = "Profil kaldırıldı: $pkg"
+            }
+        }) { Text("Kaldır") }
     }
     val profiles = CustomizationManager.getProfiles(ctx)
     if (profiles.isNotEmpty()) {
-        Text(stringResource(R.string.customization_saved_profiles, profiles.joinToString { it.packageName }), style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Kayıtlı profiller: ${profiles.joinToString { it.packageName }}",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
     if (status.isNotBlank()) Text(status, color = MaterialTheme.colorScheme.primary)
 }
@@ -243,28 +582,36 @@ private fun AiSettingsEditor() {
     var apiKey by rememberSaveable { mutableStateOf(SecureKeyStore.getApiKey(ctx).orEmpty()) }
     var maxTokens by rememberSaveable { mutableStateOf(prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS).toString()) }
     var temp by rememberSaveable { mutableStateOf(prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE).toString()) }
-    OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it }, label = { Text(stringResource(R.string.ai_api_url)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text(stringResource(R.string.ai_api_key)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text(stringResource(R.string.ai_model)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-    OutlinedTextField(value = systemPrompt, onValueChange = { systemPrompt = it }, label = { Text(stringResource(R.string.ai_system_prompt)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+    OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it }, label = { Text("OpenAI uyumlu API adresi (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API anahtarı (güvenli depoda saklanır)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model adı") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+    OutlinedTextField(value = systemPrompt, onValueChange = { systemPrompt = it }, label = { Text("Sistem istemi") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
     Row {
-        OutlinedTextField(value = temp, onValueChange = { temp = it }, label = { Text(stringResource(R.string.ai_temperature)) }, modifier = Modifier.weight(1f), singleLine = true)
+        OutlinedTextField(value = temp, onValueChange = { temp = it }, label = { Text("Sıcaklık") }, modifier = Modifier.weight(1f), singleLine = true)
         Spacer(Modifier.padding(4.dp))
-        OutlinedTextField(value = maxTokens, onValueChange = { maxTokens = it }, label = { Text(stringResource(R.string.ai_max_tokens)) }, modifier = Modifier.weight(1f), singleLine = true)
+        OutlinedTextField(value = maxTokens, onValueChange = { maxTokens = it }, label = { Text("Maks. token") }, modifier = Modifier.weight(1f), singleLine = true)
     }
-    Row {
+    Row(Modifier.padding(top = 4.dp)) {
         Button(onClick = {
             if (!AiAssistantClient.isHttpsUrl(apiUrl)) {
-                Toast.makeText(ctx, ctx.getString(R.string.customization_https_required), Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "API adresi HTTPS ile başlamalı.", Toast.LENGTH_SHORT).show()
                 return@Button
             }
-            prefs.edit().putString(Settings.PREF_AI_API_URL, apiUrl.trim()).putString(Settings.PREF_AI_MODEL, model.trim())
-                .putString(Settings.PREF_AI_SYSTEM_PROMPT, systemPrompt).putFloat(Settings.PREF_AI_TEMPERATURE, temp.toFloatOrNull() ?: Defaults.PREF_AI_TEMPERATURE)
-                .putInt(Settings.PREF_AI_MAX_TOKENS, maxTokens.toIntOrNull() ?: Defaults.PREF_AI_MAX_TOKENS).apply()
+            prefs.edit()
+                .putString(Settings.PREF_AI_API_URL, apiUrl.trim())
+                .putString(Settings.PREF_AI_MODEL, model.trim())
+                .putString(Settings.PREF_AI_SYSTEM_PROMPT, systemPrompt)
+                .putFloat(Settings.PREF_AI_TEMPERATURE, temp.toFloatOrNull() ?: Defaults.PREF_AI_TEMPERATURE)
+                .putInt(Settings.PREF_AI_MAX_TOKENS, maxTokens.toIntOrNull()?.coerceAtLeast(1) ?: Defaults.PREF_AI_MAX_TOKENS)
+                .apply()
             SecureKeyStore.setApiKey(ctx, apiKey.trim())
-            Toast.makeText(ctx, ctx.getString(R.string.customization_ai_saved), Toast.LENGTH_SHORT).show()
-        }) { Text(stringResource(R.string.customization_save_ai_settings)) }
+            Toast.makeText(ctx, "Yapay zeka ayarları kaydedildi.", Toast.LENGTH_SHORT).show()
+        }) { Text("Yapay zeka ayarlarını kaydet") }
         Spacer(Modifier.padding(4.dp))
-        OutlinedButton(onClick = { SecureKeyStore.clearApiKey(ctx); apiKey = ""; Toast.makeText(ctx, ctx.getString(R.string.customization_ai_key_cleared), Toast.LENGTH_SHORT).show() }) { Text(stringResource(R.string.customization_clear_key)) }
+        OutlinedButton(onClick = {
+            SecureKeyStore.clearApiKey(ctx)
+            apiKey = ""
+            Toast.makeText(ctx, "API anahtarı temizlendi.", Toast.LENGTH_SHORT).show()
+        }) { Text("Anahtarı temizle") }
     }
 }

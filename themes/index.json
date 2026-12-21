@@ -1,27 +1,10 @@
 [
   {
-    "id": "bocchi",
-    "name": "Bocchi",
-    "description": "Bocchi temalı canlı renkli klavye arka planı",
-    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/bocchi.jpg",
-    "colors": {
-      "background": "#1B1D2A",
-      "keys": "#343850",
-      "functional_keys": "#4A3F6B",
-      "spacebar": "#343850",
-      "text": "#FFFFFF",
-      "hint_text": "#C7C9E2",
-      "accent": "#FF6FAE",
-      "suggestion_text": "#FFFFFF",
-      "spacebar_text": "#E6E6FF",
-      "gesture": "#FF6FAE"
-    }
-  },
-  {
     "id": "gece_mor",
     "name": "Gece Moru",
-    "description": "Koyu mor ve lacivert tonlarında şık bir tema",
+    "description": "Koyu mor ve lacivert tonlarında şık, göz yormayan bir gece teması.",
     "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/gece_mor.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/gece_mor.png",
     "colors": {
       "background": "#0F1533",
       "keys": "#252C5A",
@@ -38,8 +21,9 @@
   {
     "id": "orman_yesili",
     "name": "Orman Yeşili",
-    "description": "Doğal yeşil tonlarda göz yormayan tema",
+    "description": "Doğal yeşil tonlarda huzurlu ve göz yormayan bir tema.",
     "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/orman_yesili.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/orman_yesili.png",
     "colors": {
       "background": "#082E2C",
       "keys": "#1E4B45",
@@ -51,6 +35,310 @@
       "suggestion_text": "#F1FFF9",
       "spacebar_text": "#D7F5EA",
       "gesture": "#32D296"
+    }
+  },
+  {
+    "id": "ates_gunesi",
+    "name": "Ateş Güneşi",
+    "description": "Sıcak turuncu ve kızıl tonlarda enerjik bir klavye teması.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/ates_gunesi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/ates_gunesi.png",
+    "colors": {
+      "background": "#2A0D08",
+      "keys": "#4A1A10",
+      "functional_keys": "#6B2A12",
+      "spacebar": "#4A1A10",
+      "text": "#FFF4EA",
+      "hint_text": "#FFC4A3",
+      "accent": "#FF7A1A",
+      "suggestion_text": "#FFF4EA",
+      "spacebar_text": "#FFE0CC",
+      "gesture": "#FF9A3C"
+    }
+  },
+  {
+    "id": "okyanus_derinligi",
+    "name": "Okyanus Derinliği",
+    "description": "Derin mavi ve turkuaz tonlarda ferah bir deniz temaları esintisi.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/okyanus_derinligi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/okyanus_derinligi.png",
+    "colors": {
+      "background": "#061C2E",
+      "keys": "#0E3550",
+      "functional_keys": "#12506B",
+      "spacebar": "#0E3550",
+      "text": "#EBF8FF",
+      "hint_text": "#9AD4EA",
+      "accent": "#22C7E8",
+      "suggestion_text": "#EBF8FF",
+      "spacebar_text": "#CDEFFF",
+      "gesture": "#22C7E8"
+    }
+  },
+  {
+    "id": "gun_batimi",
+    "name": "Gün Batımı",
+    "description": "Mor, pembe ve turuncu geçişlerle romantik gün batımı renkleri.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/gun_batimi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/gun_batimi.png",
+    "colors": {
+      "background": "#2B1236",
+      "keys": "#4E2357",
+      "functional_keys": "#7A335E",
+      "spacebar": "#4E2357",
+      "text": "#FFF3F8",
+      "hint_text": "#F2B7D2",
+      "accent": "#FF7A8A",
+      "suggestion_text": "#FFF3F8",
+      "spacebar_text": "#FFE0EC",
+      "gesture": "#FFB86B"
+    }
+  },
+  {
+    "id": "neon_cyberpunk",
+    "name": "Neon Cyberpunk",
+    "description": "Neon pembe ve camgöbeği vurgulu fütüristik karanlık tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/neon_cyberpunk.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/neon_cyberpunk.png",
+    "colors": {
+      "background": "#0A0718",
+      "keys": "#1B1238",
+      "functional_keys": "#2B1650",
+      "spacebar": "#1B1238",
+      "text": "#F8F0FF",
+      "hint_text": "#C5A8FF",
+      "accent": "#FF2BD6",
+      "suggestion_text": "#F8F0FF",
+      "spacebar_text": "#FFD6FA",
+      "gesture": "#00F0FF"
+    }
+  },
+  {
+    "id": "sakura_pembe",
+    "name": "Sakura Pembesi",
+    "description": "Yumuşak pembe ve kiraz çiçeği tonlarıyla pastel bir tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/sakura_pembe.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/sakura_pembe.png",
+    "colors": {
+      "background": "#FDF0F5",
+      "keys": "#FFF7FA",
+      "functional_keys": "#F7D6E4",
+      "spacebar": "#F4C7DA",
+      "text": "#4A2336",
+      "hint_text": "#9B6B80",
+      "accent": "#E85D8E",
+      "suggestion_text": "#4A2336",
+      "spacebar_text": "#5A2B41",
+      "gesture": "#E85D8E"
+    }
+  },
+  {
+    "id": "buz_mavisi",
+    "name": "Buz Mavisi",
+    "description": "Açık mavi ve buz beyazı tonlarında temiz ve aydınlık bir tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/buz_mavisi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/buz_mavisi.png",
+    "colors": {
+      "background": "#EAF4FC",
+      "keys": "#FFFFFF",
+      "functional_keys": "#CFE4F5",
+      "spacebar": "#B9DAF2",
+      "text": "#15324D",
+      "hint_text": "#5D7E9B",
+      "accent": "#2D8CEB",
+      "suggestion_text": "#15324D",
+      "spacebar_text": "#15324D",
+      "gesture": "#2D8CEB"
+    }
+  },
+  {
+    "id": "altin_siyah",
+    "name": "Altın Siyah",
+    "description": "Siyah zemin üzerinde lüks altın detaylı premium tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/altin_siyah.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/altin_siyah.png",
+    "colors": {
+      "background": "#0D0C0A",
+      "keys": "#1E1B16",
+      "functional_keys": "#2C261B",
+      "spacebar": "#1E1B16",
+      "text": "#FFF8E7",
+      "hint_text": "#C9B98F",
+      "accent": "#F2C14E",
+      "suggestion_text": "#FFF8E7",
+      "spacebar_text": "#FFE9AE",
+      "gesture": "#F2C14E"
+    }
+  },
+  {
+    "id": "lavanta_ruyasi",
+    "name": "Lavanta Rüyası",
+    "description": "Yumuşak lavanta ve leylak tonlarında sakin bir rüya teması.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/lavanta_ruyasi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/lavanta_ruyasi.png",
+    "colors": {
+      "background": "#1C1630",
+      "keys": "#312754",
+      "functional_keys": "#473978",
+      "spacebar": "#312754",
+      "text": "#F7F2FF",
+      "hint_text": "#CBBDF0",
+      "accent": "#B28CFF",
+      "suggestion_text": "#F7F2FF",
+      "spacebar_text": "#E8DEFF",
+      "gesture": "#B28CFF"
+    }
+  },
+  {
+    "id": "retro_synthwave",
+    "name": "Retro Synthwave",
+    "description": "80'ler esintili neon mor ve sıcak pembe sentez dalgası teması.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/retro_synthwave.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/retro_synthwave.png",
+    "colors": {
+      "background": "#180B2E",
+      "keys": "#2C1550",
+      "functional_keys": "#431E72",
+      "spacebar": "#2C1550",
+      "text": "#FFF0FF",
+      "hint_text": "#DFA8F5",
+      "accent": "#FF4FA3",
+      "suggestion_text": "#FFF0FF",
+      "spacebar_text": "#FFD1EF",
+      "gesture": "#FFB347"
+    }
+  },
+  {
+    "id": "nane_yesili",
+    "name": "Nane Yeşili",
+    "description": "Taze nane yeşili ve deniz köpüğü tonlarında canlı bir tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/nane_yesili.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/nane_yesili.png",
+    "colors": {
+      "background": "#0E2A24",
+      "keys": "#18463B",
+      "functional_keys": "#1F6050",
+      "spacebar": "#18463B",
+      "text": "#F0FFF9",
+      "hint_text": "#A5E0CD",
+      "accent": "#4BE0A8",
+      "suggestion_text": "#F0FFF9",
+      "spacebar_text": "#D4F9EB",
+      "gesture": "#4BE0A8"
+    }
+  },
+  {
+    "id": "derin_uzay",
+    "name": "Derin Uzay",
+    "description": "Yıldızlı koyu uzay mavisi ve parlak galaktik vurgular.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/derin_uzay.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/derin_uzay.png",
+    "colors": {
+      "background": "#070A17",
+      "keys": "#131A33",
+      "functional_keys": "#1E294D",
+      "spacebar": "#131A33",
+      "text": "#EEF3FF",
+      "hint_text": "#9FB1D9",
+      "accent": "#6E8BFF",
+      "suggestion_text": "#EEF3FF",
+      "spacebar_text": "#D6E0FF",
+      "gesture": "#9B7BFF"
+    }
+  },
+  {
+    "id": "toprak_sicak",
+    "name": "Toprak Sıcak",
+    "description": "Kahve, kum ve sıcak toprak tonlarında doğal bir görünüm.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/toprak_sicak.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/toprak_sicak.png",
+    "colors": {
+      "background": "#201812",
+      "keys": "#3A2B20",
+      "functional_keys": "#51402E",
+      "spacebar": "#3A2B20",
+      "text": "#FFF6EC",
+      "hint_text": "#D8C0A4",
+      "accent": "#E09A5C",
+      "suggestion_text": "#FFF6EC",
+      "spacebar_text": "#F3E1CB",
+      "gesture": "#E09A5C"
+    }
+  },
+  {
+    "id": "kirmizi_siyah",
+    "name": "Kırmızı Siyah",
+    "description": "Sert siyah ve tutkulu kırmızı tonlarıyla cesur bir tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/kirmizi_siyah.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/kirmizi_siyah.png",
+    "colors": {
+      "background": "#0B0B0D",
+      "keys": "#1D1D22",
+      "functional_keys": "#2E1A1D",
+      "spacebar": "#1D1D22",
+      "text": "#FFF5F5",
+      "hint_text": "#C9A8AC",
+      "accent": "#FF3B4E",
+      "suggestion_text": "#FFF5F5",
+      "spacebar_text": "#FFD9DD",
+      "gesture": "#FF3B4E"
+    }
+  },
+  {
+    "id": "pastel_gokkusagi",
+    "name": "Pastel Gökkuşağı",
+    "description": "Yumuşak pastel renklerle neşeli ve canlı bir gökkuşağı teması.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/pastel_gokkusagi.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/pastel_gokkusagi.png",
+    "colors": {
+      "background": "#F3F0FF",
+      "keys": "#FFFFFF",
+      "functional_keys": "#E6DFFF",
+      "spacebar": "#FFDDEB",
+      "text": "#393253",
+      "hint_text": "#8176A0",
+      "accent": "#8E6BFF",
+      "suggestion_text": "#393253",
+      "spacebar_text": "#393253",
+      "gesture": "#FF8FB8"
+    }
+  },
+  {
+    "id": "monokrom_gece",
+    "name": "Monokrom Gece",
+    "description": "Sade gri ve antrasit tonlarıyla minimalist bir gece klavyesi.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/monokrom_gece.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/monokrom_gece.png",
+    "colors": {
+      "background": "#111214",
+      "keys": "#24262B",
+      "functional_keys": "#33363D",
+      "spacebar": "#24262B",
+      "text": "#F4F5F7",
+      "hint_text": "#A8ADB7",
+      "accent": "#E1E4EA",
+      "suggestion_text": "#F4F5F7",
+      "spacebar_text": "#E1E4EA",
+      "gesture": "#C9CDD5"
+    }
+  },
+  {
+    "id": "zumrut_isik",
+    "name": "Zümrüt Işık",
+    "description": "Zümrüt yeşili ve altın parıltılı gösterişli bir tema.",
+    "imageUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/images/zumrut_isik.jpg",
+    "previewUrl": "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/previews/zumrut_isik.png",
+    "colors": {
+      "background": "#061B14",
+      "keys": "#103326",
+      "functional_keys": "#174A35",
+      "spacebar": "#103326",
+      "text": "#F2FFF8",
+      "hint_text": "#A7DCC4",
+      "accent": "#2ED47A",
+      "suggestion_text": "#F2FFF8",
+      "spacebar_text": "#D6FFE8",
+      "gesture": "#F0C95A"
     }
   }
 ]

@@ -42,16 +42,20 @@ object KeyAnimationStyle {
     const val SCALE_BOUNCE = "scale_bounce"
     const val FADE_WAVE = "fade_wave"
     const val WAVE = "wave"
+    const val PARTICLE_BURST = "particle_burst"
+    const val DEPTH_3D = "depth_3d"
     const val NONE = "none"
-    val ALL = listOf(RIPPLE, NEON_GLOW, SCALE_BOUNCE, FADE_WAVE, WAVE, NONE)
+    val ALL = listOf(RIPPLE, NEON_GLOW, SCALE_BOUNCE, FADE_WAVE, WAVE, PARTICLE_BURST, DEPTH_3D, NONE)
 }
 
 object AnimatedBackgroundType {
     const val GRADIENT = "gradient"
     const val PARTICLES = "particles"
+    const val STARS = "stars"
+    const val GIF = "gif"
     const val IMAGE_LOOP = "image_loop"
     const val NONE = "none"
-    val ALL = listOf(GRADIENT, PARTICLES, IMAGE_LOOP, NONE)
+    val ALL = listOf(GRADIENT, PARTICLES, STARS, GIF, IMAGE_LOOP, NONE)
 }
 
 object GestureAction {

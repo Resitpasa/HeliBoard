@@ -325,6 +325,7 @@ public class KeyboardView extends View {
             }
         }
 
+        mAnimationController.drawRgbOverlay(canvas, getWidth(), getHeight());
         mAnimationController.drawKeyEffects(canvas);
         mInvalidatedKeys.clear();
         mInvalidateAllKeys = false;

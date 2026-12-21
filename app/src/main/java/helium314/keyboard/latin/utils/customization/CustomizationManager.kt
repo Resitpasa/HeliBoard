@@ -21,6 +21,15 @@ data class AnimationConfig(
     val keyAnimationStyle: String,
     val keyIntensity: Int,
     val keySpeed: Int,
+    val backgroundUri: String = "",
+    val keyRgbEnabled: Boolean = false,
+    val keyRgbSpeed: Int = 50,
+    val glassModeEnabled: Boolean = false,
+    val glassBlur: Int = 20,
+    val glassAlpha: Int = 45,
+    val keyboardTransparency: Int = 0,
+    val backgroundDim: Int = 20,
+    val backgroundBlur: Int = 0,
 )
 
 object CustomizationManager {
@@ -46,6 +55,16 @@ object CustomizationManager {
         Settings.PREF_KEY_PRESS_ANIMATION_STYLE,
         Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY,
         Settings.PREF_KEY_PRESS_ANIMATION_SPEED,
+        Settings.PREF_AUTO_PALETTE_ENABLED,
+        Settings.PREF_KEY_SHAPE,
+        Settings.PREF_KEY_RGB_ENABLED,
+        Settings.PREF_KEY_RGB_SPEED,
+        Settings.PREF_GLASS_MODE_ENABLED,
+        Settings.PREF_GLASS_BLUR,
+        Settings.PREF_GLASS_ALPHA,
+        Settings.PREF_KEYBOARD_TRANSPARENCY,
+        Settings.PREF_BACKGROUND_DIM,
+        Settings.PREF_BACKGROUND_BLUR,
     )
 
     fun init(context: Context) {
@@ -238,6 +257,7 @@ object CustomizationManager {
         fun bool(key: String, def: Boolean, override: Boolean?) = override ?: sp.getBoolean(key, def)
 
         val backgroundType = string(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, profile?.animatedBackgroundType)
+        val backgroundUri = string(Settings.PREF_ANIMATED_BACKGROUND_URI, Defaults.PREF_ANIMATED_BACKGROUND_URI, profile?.animatedBackgroundUri)
         val keyStyle = string(Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, profile?.keyAnimationStyle)
         val config = AnimationConfig(
             backgroundEnabled = animationsEnabled && !lowPower
@@ -250,6 +270,15 @@ object CustomizationManager {
             keyAnimationStyle = keyStyle,
             keyIntensity = int(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY, profile?.keyAnimationIntensity),
             keySpeed = int(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED, profile?.keyAnimationSpeed),
+            backgroundUri = backgroundUri,
+            keyRgbEnabled = sp.getBoolean(Settings.PREF_KEY_RGB_ENABLED, Defaults.PREF_KEY_RGB_ENABLED),
+            keyRgbSpeed = sp.getInt(Settings.PREF_KEY_RGB_SPEED, Defaults.PREF_KEY_RGB_SPEED),
+            glassModeEnabled = sp.getBoolean(Settings.PREF_GLASS_MODE_ENABLED, Defaults.PREF_GLASS_MODE_ENABLED),
+            glassBlur = sp.getInt(Settings.PREF_GLASS_BLUR, Defaults.PREF_GLASS_BLUR),
+            glassAlpha = sp.getInt(Settings.PREF_GLASS_ALPHA, Defaults.PREF_GLASS_ALPHA),
+            keyboardTransparency = sp.getInt(Settings.PREF_KEYBOARD_TRANSPARENCY, Defaults.PREF_KEYBOARD_TRANSPARENCY),
+            backgroundDim = sp.getInt(Settings.PREF_BACKGROUND_DIM, Defaults.PREF_BACKGROUND_DIM),
+            backgroundBlur = sp.getInt(Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR),
         )
         animationConfigCache.set(config)
         return config

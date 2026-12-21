@@ -25,6 +25,7 @@ data class PresetTheme(
     val name: String,
     val description: String = "",
     val imageUrl: String = "",
+    val previewUrl: String = "",
     val colors: Map<String, String> = emptyMap(),
 )
 
@@ -83,6 +84,12 @@ object PresetThemeRepository {
         val bytes = readResponse(imageUrl, maxBytes = 15 * 1024 * 1024)
         if (bytes.isEmpty()) throw IllegalStateException("İndirilen görsel boş.")
         return bytes
+    }
+
+    /** Downloads a theme preview image (PNG/JPG) for the theme cards. */
+    fun downloadPreviewBytes(previewUrl: String): ByteArray {
+        if (previewUrl.isBlank()) throw IllegalArgumentException("Önizleme görsel adresi boş.")
+        return readResponse(previewUrl, maxBytes = 6 * 1024 * 1024)
     }
 
     private fun normalizeColorKey(key: String): String = when (key.trim().lowercase()) {

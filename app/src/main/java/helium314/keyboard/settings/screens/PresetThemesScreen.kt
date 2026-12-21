@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.screens
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -21,7 +27,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -74,14 +86,16 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { reloadKey++ }) {
-                        Text(stringResource(R.string.preset_themes_title))
+                        Text("Yeniden Dene")
                     }
                 } else if (themes.isEmpty()) {
                     Text(stringResource(R.string.preset_themes_empty), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     themes.forEach { theme ->
                         Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                            Column(Modifier.padding(16.dp)) {
+                            Column(Modifier.padding(12.dp)) {
+                                ThemePreviewCardImage(theme)
+                                Spacer(Modifier.height(10.dp))
                                 Text(theme.name, style = MaterialTheme.typography.titleMedium)
                                 if (theme.description.isNotBlank()) {
                                     Spacer(Modifier.height(4.dp))
@@ -128,4 +142,70 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
             }
         }
     )
+}
+
+@Composable
+private fun ThemePreviewCardImage(theme: PresetTheme) {
+    val fallbackBrush = remember(theme.id, theme.colors) {
+        val bg = composeColor(theme.colors["background"], Color(0xFF1B1D2A))
+        val accent = composeColor(theme.colors["accent"], Color(0xFF8A6BFF))
+        val keys = composeColor(theme.colors["keys"], Color(0xFF343850))
+        Brush.linearGradient(listOf(bg, keys, accent))
+    }
+    var bitmap by remember(theme.id) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(theme.id) { mutableStateOf(false) }
+
+    LaunchedEffect(theme.id, theme.previewUrl) {
+        bitmap = null
+        failed = false
+        if (theme.previewUrl.isBlank()) {
+            failed = true
+            return@LaunchedEffect
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = PresetThemeRepository.downloadPreviewBytes(theme.previewUrl)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
+        if (loaded != null) bitmap = loaded else failed = true
+    }
+
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(shape)
+            .background(fallbackBrush),
+        contentAlignment = Alignment.Center
+    ) {
+        val img = bitmap
+        if (img != null) {
+            Image(
+                bitmap = img.asImageBitmap(),
+                contentDescription = theme.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().height(150.dp)
+            )
+        } else if (!failed) {
+            Text(
+                "Önizleme yükleniyor…",
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            // Renkli placeholder: tema paletinden gradient zaten arka planda.
+            Text(
+                theme.name,
+                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+    }
+}
+
+private fun composeColor(value: String?, fallback: Color): Color {
+    if (value.isNullOrBlank()) return fallback
+    return runCatching { Color(android.graphics.Color.parseColor(value.trim())) }.getOrDefault(fallback)
 }
