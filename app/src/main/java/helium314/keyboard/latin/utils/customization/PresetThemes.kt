@@ -2,10 +2,17 @@
 package helium314.keyboard.latin.utils.customization
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.net.Uri
 import helium314.keyboard.keyboard.ColorSetting
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +22,8 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -31,8 +40,11 @@ data class PresetTheme(
 
 object PresetThemeRepository {
     const val INDEX_URL = "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/index.json"
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private const val PREF_CUSTOM_THEMES = "custom_user_themes"
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
+    private val prettyJson = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true; prettyPrint = true }
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
+    private val listSerializer = ListSerializer(PresetTheme.serializer())
 
     private fun httpsUrl(url: String): URL {
         val parsed = URL(url.trim())
@@ -130,13 +142,52 @@ object PresetThemeRepository {
             parseColor(value)?.let { ColorSetting(normalizeColorKey(key), false, it) }
         }
 
+    private fun isLocalImagePath(url: String): Boolean =
+        url.startsWith("/") || url.startsWith("file://")
+
+    private fun readLocalImage(url: String): ByteArray {
+        val path = if (url.startsWith("file://")) Uri.parse(url).path.orEmpty() else url
+        val file = File(path)
+        if (!file.isFile) throw IllegalStateException("Tema görseli bulunamadı.")
+        return file.readBytes()
+    }
+
+    /** Generates a gradient background from theme colors when no image is available. */
+    private fun generateBackgroundBytes(colors: Map<String, String>): ByteArray {
+        val w = 720
+        val h = 1280
+        val bg = parseColor(colors["background"] ?: "") ?: Color.parseColor("#101322")
+        val keys = parseColor(colors["keys"] ?: "") ?: Color.parseColor("#252C5A")
+        val accent = parseColor(colors["accent"] ?: "") ?: Color.parseColor("#8A6BFF")
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(
+            0f, 0f, w.toFloat(), h.toFloat(),
+            intArrayOf(bg, keys, accent),
+            floatArrayOf(0f, 0.65f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
     /**
-     * Downloads the theme image and applies it as keyboard background, then saves theme colors
-     * both as a user color theme in prefs and in CustomizationManager.
+     * Applies a theme: uses the theme image (remote download or local file), or generates a
+     * gradient from the palette if no image exists. Saves colors as a user color theme.
      */
     suspend fun applyTheme(context: Context, theme: PresetTheme): String {
         val appContext = context.applicationContext
-        val bytes = withContext(Dispatchers.IO) { downloadImage(theme.imageUrl) }
+        val bytes = withContext(Dispatchers.IO) {
+            when {
+                theme.imageUrl.isBlank() -> generateBackgroundBytes(theme.colors)
+                isLocalImagePath(theme.imageUrl) -> readLocalImage(theme.imageUrl)
+                else -> downloadImage(theme.imageUrl)
+            }
+        }
         return withContext(Dispatchers.Main) {
             val prefs = appContext.prefs()
             val themeName = "preset_${theme.id}"
@@ -171,6 +222,207 @@ object PresetThemeRepository {
             runCatching { helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload() }
             themeName
         }
+    }
+
+    // --- User-created / imported themes ---
+
+    fun loadCustomThemes(context: Context): List<PresetTheme> {
+        val raw = DeviceProtectedUtils.getSharedPreferences(context)
+            .getString(PREF_CUSTOM_THEMES, null) ?: return emptyList()
+        return runCatching { json.decodeFromString(listSerializer, raw) }.getOrDefault(emptyList())
+    }
+
+    private fun saveCustomThemes(context: Context, themes: List<PresetTheme>) {
+        val raw = json.encodeToString(listSerializer, themes)
+        DeviceProtectedUtils.getSharedPreferences(context).edit()
+            .putString(PREF_CUSTOM_THEMES, raw)
+            .apply()
+    }
+
+    fun saveCustomTheme(context: Context, theme: PresetTheme) {
+        val existing = loadCustomThemes(context).filterNot { it.id == theme.id }
+        saveCustomThemes(context, listOf(theme) + existing)
+    }
+
+    fun deleteCustomTheme(context: Context, id: String) {
+        saveCustomThemes(context, loadCustomThemes(context).filterNot { it.id == id })
+    }
+
+    /** Copies a picked image into the app-private directory and returns the saved file. */
+    fun copyImageToAppStorage(context: Context, uri: Uri): File {
+        val dir = File(DeviceProtectedUtils.getFilesDir(context), "custom_theme_images").apply { mkdirs() }
+        val file = File(dir, "custom_${System.currentTimeMillis()}.img")
+        val input = context.contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("Görsel okunamadı.")
+        input.use { ins -> file.outputStream().use { outs -> ins.copyTo(outs) } }
+        if (file.length() == 0L) throw IllegalStateException("Seçilen görsel boş.")
+        return file
+    }
+
+    private fun hex(r: Int, g: Int, b: Int): String =
+        String.format("#%02X%02X%02X", r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
+
+    private fun mixColor(a: Int, b: Int, t: Float): Int {
+        val ar = Color.red(a); val ag = Color.green(a); val ab = Color.blue(a)
+        val br = Color.red(b); val bg = Color.green(b); val bb = Color.blue(b)
+        return Color.rgb(
+            (ar + (br - ar) * t).toInt(),
+            (ag + (bg - ag) * t).toInt(),
+            (ab + (bb - ab) * t).toInt(),
+        )
+    }
+
+    private fun scaleColor(c: Int, factor: Float): Int = Color.rgb(
+        (Color.red(c) * factor).toInt().coerceIn(0, 255),
+        (Color.green(c) * factor).toInt().coerceIn(0, 255),
+        (Color.blue(c) * factor).toInt().coerceIn(0, 255),
+    )
+
+    /**
+     * Extracts a keyboard palette from an image: average + dominant color bucket for the
+     * background/key tones, most saturated bucket for the accent, contrast-aware text color.
+     */
+    fun extractPaletteFromBitmap(bitmap: Bitmap): Map<String, String> {
+        val size = 48
+        val scaled = Bitmap.createScaledBitmap(bitmap, size, size, true)
+        val pixels = IntArray(size * size)
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+        if (scaled !== bitmap) scaled.recycle()
+
+        var sumR = 0L; var sumG = 0L; var sumB = 0L
+        val buckets = HashMap<Int, LongArray>() // key -> [count, sumR, sumG, sumB]
+        var bestAccent = Color.rgb(138, 107, 255)
+        var bestAccentScore = -1.0f
+        for (p in pixels) {
+            val r = Color.red(p); val g = Color.green(p); val b = Color.blue(p)
+            sumR += r; sumG += g; sumB += b
+            val key = ((r shr 4) shl 8) or ((g shr 4) shl 4) or (b shr 4)
+            val acc = buckets.getOrPut(key) { LongArray(4) }
+            acc[0]++
+            acc[1] += r; acc[2] += g; acc[3] += b
+            val max = maxOf(r, g, b).toFloat()
+            val min = minOf(r, g, b).toFloat()
+            val sat = if (max <= 0f) 0f else (max - min) / max
+            val score = sat * (0.4f + max / 255f)
+            if (score > bestAccentScore) {
+                bestAccentScore = score
+                bestAccent = Color.rgb(r, g, b)
+            }
+        }
+        val count = pixels.size.coerceAtLeast(1)
+        val avgColor = Color.rgb((sumR / count).toInt(), (sumG / count).toInt(), (sumB / count).toInt())
+        val dominantEntry = buckets.values.maxByOrNull { it[0] }
+        val dominant = if (dominantEntry != null && dominantEntry[0] > 0) {
+            val c = dominantEntry[0].toFloat()
+            Color.rgb((dominantEntry[1] / c).toInt(), (dominantEntry[2] / c).toInt(), (dominantEntry[3] / c).toInt())
+        } else avgColor
+
+        // Blend average and dominant to avoid overly extreme palettes.
+        val base = mixColor(dominant, avgColor, 0.25f)
+        val accentBase = if (bestAccentScore < 0.12) Color.rgb(138, 107, 255) else bestAccent
+        val accent = mixColor(accentBase, Color.WHITE, 0.12f)
+
+        val bg = scaleColor(base, 0.30f)
+        val keys = scaleColor(base, 0.52f)
+        val functional = mixColor(keys, accent, 0.35f)
+        val spacebar = mixColor(keys, accent, 0.10f)
+        val text = Color.rgb(245, 247, 252)
+        val hint = mixColor(text, keys, 0.35f)
+        val suggestionText = text
+        val spacebarText = mixColor(text, accent, 0.15f)
+        return linkedMapOf(
+            "background" to hex(Color.red(bg), Color.green(bg), Color.blue(bg)),
+            "keys" to hex(Color.red(keys), Color.green(keys), Color.blue(keys)),
+            "functional_keys" to hex(Color.red(functional), Color.green(functional), Color.blue(functional)),
+            "spacebar" to hex(Color.red(spacebar), Color.green(spacebar), Color.blue(spacebar)),
+            "text" to hex(Color.red(text), Color.green(text), Color.blue(text)),
+            "hint_text" to hex(Color.red(hint), Color.green(hint), Color.blue(hint)),
+            "accent" to hex(Color.red(accent), Color.green(accent), Color.blue(accent)),
+            "suggestion_text" to hex(Color.red(suggestionText), Color.green(suggestionText), Color.blue(suggestionText)),
+            "spacebar_text" to hex(Color.red(spacebarText), Color.green(spacebarText), Color.blue(spacebarText)),
+            "gesture" to hex(Color.red(accent), Color.green(accent), Color.blue(accent)),
+        )
+    }
+
+    fun isValidHexColor(value: String): Boolean =
+        Regex("^#?[0-9a-fA-F]{6}$").matches(value.trim())
+
+    fun normalizeHexColor(value: String): String {
+        val v = value.trim()
+        return if (v.startsWith("#")) v.uppercase() else "#${v.uppercase()}"
+    }
+
+    /** Builds a full palette from the four primary colors the user can edit. */
+    fun buildPalette(background: String, keys: String, text: String, accent: String): Map<String, String> {
+        val bg = parseColor(background) ?: throw IllegalArgumentException("Geçersiz arka plan rengi: $background")
+        val key = parseColor(keys) ?: throw IllegalArgumentException("Geçersiz tuş rengi: $keys")
+        val txt = parseColor(text) ?: throw IllegalArgumentException("Geçersiz yazı rengi: $text")
+        val acc = parseColor(accent) ?: throw IllegalArgumentException("Geçersiz vurgu rengi: $accent")
+        val functional = mixColor(key, acc, 0.35f)
+        val spacebar = mixColor(key, acc, 0.10f)
+        val hint = mixColor(txt, key, 0.35f)
+        val spacebarText = mixColor(txt, acc, 0.15f)
+        return linkedMapOf(
+            "background" to hex(Color.red(bg), Color.green(bg), Color.blue(bg)),
+            "keys" to hex(Color.red(key), Color.green(key), Color.blue(key)),
+            "functional_keys" to hex(Color.red(functional), Color.green(functional), Color.blue(functional)),
+            "spacebar" to hex(Color.red(spacebar), Color.green(spacebar), Color.blue(spacebar)),
+            "text" to hex(Color.red(txt), Color.green(txt), Color.blue(txt)),
+            "hint_text" to hex(Color.red(hint), Color.green(hint), Color.blue(hint)),
+            "accent" to hex(Color.red(acc), Color.green(acc), Color.blue(acc)),
+            "suggestion_text" to hex(Color.red(txt), Color.green(txt), Color.blue(txt)),
+            "spacebar_text" to hex(Color.red(spacebarText), Color.green(spacebarText), Color.blue(spacebarText)),
+            "gesture" to hex(Color.red(acc), Color.green(acc), Color.blue(acc)),
+        )
+    }
+
+    fun createCustomTheme(
+        name: String,
+        colors: Map<String, String>,
+        imageFile: File?,
+    ): PresetTheme {
+        val id = "custom_${System.currentTimeMillis()}"
+        val localPath = imageFile?.absolutePath.orEmpty()
+        return PresetTheme(
+            id = id,
+            name = name.trim(),
+            description = "Kullanıcı tarafından oluşturulan özel tema.",
+            imageUrl = localPath,
+            previewUrl = localPath,
+            colors = colors,
+        )
+    }
+
+    fun themeToJson(theme: PresetTheme, shareable: Boolean = false): String {
+        val t = if (shareable && isLocalImagePath(theme.imageUrl)) {
+            theme.copy(imageUrl = "", previewUrl = "")
+        } else theme
+        return prettyJson.encodeToString(PresetTheme.serializer(), t)
+    }
+
+    fun parseThemeJson(raw: String): PresetTheme {
+        val text = raw.trim()
+        if (text.isEmpty()) throw IllegalArgumentException("Tema JSON'u boş.")
+        val single = runCatching { json.decodeFromString(PresetTheme.serializer(), text) }.getOrNull()
+        val parsed = single ?: runCatching { json.decodeFromString(listSerializer, text) }.getOrNull()?.firstOrNull()
+            ?: throw IllegalArgumentException("Geçersiz tema JSON'u.")
+        if (parsed.colors.isEmpty()) throw IllegalArgumentException("Tema renk paleti eksik.")
+        val id = parsed.id.ifBlank { "imported_${System.currentTimeMillis()}" }
+        val name = parsed.name.ifBlank { id }
+        val preview = parsed.previewUrl.ifBlank { parsed.imageUrl }
+        return parsed.copy(id = id, name = name, previewUrl = preview)
+    }
+
+    /** Imports a theme from either a raw JSON string or an HTTPS URL returning JSON. */
+    suspend fun importThemeFromInput(input: String): PresetTheme {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) throw IllegalArgumentException("URL veya JSON girin.")
+        val raw = withContext(Dispatchers.IO) {
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                readResponse(trimmed, maxBytes = 1024 * 1024).toString(Charsets.UTF_8)
+            } else trimmed
+        }
+        return parseThemeJson(raw)
     }
 
     fun friendlyError(context: Context, error: Throwable): String {

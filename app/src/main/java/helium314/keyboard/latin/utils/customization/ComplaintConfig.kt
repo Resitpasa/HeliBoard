@@ -124,4 +124,28 @@ object TelegramComplaintSender {
         }
         return SendResult(false, friendly)
     }
+
+    /** Sends a user-created theme JSON to the developer/community Telegram chat. */
+    fun sendTheme(context: Context, themeName: String, themeJson: String): SendResult {
+        val chatId = ComplaintConfig.CHAT_ID.trim().ifBlank { fetchChatId().orEmpty() }
+        if (chatId.isBlank()) {
+            return SendResult(false, context.getString(R.string.complaint_error_chat_id))
+        }
+        val text = buildString {
+            append("🎨 Yeni Tema Paylaşımı\n")
+            append("Tema: ").append(themeName.trim()).append("\n\n")
+            append(themeJson.trim())
+        }
+        val res = sendMessage(chatId, text)
+        if (res.ok) return res
+        val err = res.error.orEmpty()
+        val friendly = when {
+            err.contains("Unable to resolve host", true) ||
+            err.contains("Failed to connect", true) ||
+            err.contains("timeout", true) ||
+            err.contains("timed out", true) -> context.getString(R.string.complaint_error_network)
+            else -> context.getString(R.string.complaint_error_api, err)
+        }
+        return SendResult(false, friendly)
+    }
 }
