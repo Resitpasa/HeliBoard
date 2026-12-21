@@ -1268,6 +1268,7 @@ private fun HexField(
 
 @Composable
 private fun ThemePreviewCardImage(theme: PresetTheme) {
+    val context = LocalContext.current
     val fallbackBrush = remember(theme.id, theme.colors) {
         val bg = composeColor(theme.colors["background"], Color(0xFF1B1D2A))
         val accent = composeColor(theme.colors["accent"], Color(0xFF8A6BFF))
