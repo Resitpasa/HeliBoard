@@ -1376,14 +1376,6 @@ public class LatinIME extends InputMethodService implements
         updateStateAfterInputTransaction(completeInputTransaction);
     }
 
-    @Override
-    public void pickStickerSuggestion(final String stickerText) {
-        if (stickerText == null || stickerText.isEmpty()) return;
-        InputTransaction completeInputTransaction = mInputLogic.onPickStickerSuggestion(
-                mSettings.getCurrent(), stickerText, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
-        updateStateAfterInputTransaction(completeInputTransaction);
-    }
-
     /**
      *  Checks if a recent clipboard suggestion is available. If available, it is set in suggestion strip.
      *  returns whether a clipboard suggestion has been set.

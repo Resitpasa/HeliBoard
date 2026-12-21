@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,9 +103,15 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
     var qrBusy by remember { mutableStateOf(false) }
 
     fun reloadLocalData() {
-        privateThemes = PresetThemeRepository.loadPrivateCustomThemes(context)
-        communityThemes = PresetThemeRepository.loadCommunityThemes(context)
-        stats = PresetThemeRepository.loadThemeStats(context)
+        scope.launch(Dispatchers.IO) {
+            val local = PresetThemeRepository.loadCustomThemes(context)
+            val localStats = PresetThemeRepository.loadThemeStats(context)
+            withContext(Dispatchers.Main) {
+                privateThemes = local.filterNot { it.community }
+                communityThemes = local.filter { it.community }
+                stats = localStats
+            }
+        }
     }
 
     fun importThemePayload(raw: String, sourceLabel: String) {
@@ -585,11 +590,13 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                             onStatsChanged = { reloadLocalData() },
                             onApply = { applyThemeWithFeedback(theme) },
                             onDelete = {
-                                PresetThemeRepository.deleteCustomTheme(context, theme.id)
-                                reloadLocalData()
-                                val msg = context.getString(R.string.custom_theme_deleted)
-                                status = msg
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    PresetThemeRepository.deleteCustomTheme(context, theme.id)
+                                    reloadLocalData()
+                                    val msg = context.getString(R.string.custom_theme_deleted)
+                                    status = msg
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
                             },
                             onCopyJson = {
                                 val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
@@ -676,9 +683,11 @@ fun PresetThemesScreen(onClickBack: () -> Unit) {
                                 onStatsChanged = { reloadLocalData() },
                                 onApply = { applyThemeWithFeedback(theme) },
                                 onDelete = {
-                                    PresetThemeRepository.deleteCustomTheme(context, theme.id)
-                                    reloadLocalData()
-                                    status = context.getString(R.string.custom_theme_deleted)
+                                    scope.launch {
+                                        PresetThemeRepository.deleteCustomTheme(context, theme.id)
+                                        reloadLocalData()
+                                        status = context.getString(R.string.custom_theme_deleted)
+                                    }
                                 },
                                 onCopyJson = {
                                     val jsonText = PresetThemeRepository.themeToJson(theme, shareable = true)
@@ -1107,7 +1116,7 @@ private fun CreateCustomThemeDialog(
             val res = runCatching {
                 withContext(Dispatchers.IO) {
                     val file = PresetThemeRepository.copyImageToAppStorage(context, uri)
-                    val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                    val bitmap = PresetThemeRepository.decodeBoundedBitmap(file.readBytes())
                         ?: throw IllegalStateException("Görsel çözümlenemedi.")
                     val palette = PresetThemeRepository.extractPaletteFromBitmap(bitmap)
                     Triple(file, bitmap, palette)
@@ -1277,14 +1286,16 @@ private fun ThemePreviewCardImage(theme: PresetTheme) {
         }
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
-                if (theme.previewUrl.startsWith("/") || theme.previewUrl.startsWith("file://")) {
+                if (PresetThemeRepository.isSafeLocalImage(context, theme.previewUrl)) {
                     val path = if (theme.previewUrl.startsWith("file://")) {
                         android.net.Uri.parse(theme.previewUrl).path.orEmpty()
                     } else theme.previewUrl
-                    BitmapFactory.decodeFile(path)
+                    val file = java.io.File(path)
+                    if (file.length() > 8L * 1024 * 1024) null
+                    else PresetThemeRepository.decodeBoundedBitmap(file.readBytes())
                 } else {
                     val bytes = PresetThemeRepository.downloadPreviewBytes(theme.previewUrl)
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    PresetThemeRepository.decodeBoundedBitmap(bytes)
                 }
             }.getOrNull()
         }

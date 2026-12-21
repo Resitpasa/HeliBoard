@@ -11,7 +11,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 object ComplaintConfig {
-    const val BOT_TOKEN = "9242468836:AAFcyAd77reLg9dIl8MhGYD3x98MdDyN5cA"
+    val BOT_TOKEN: String get() = helium314.keyboard.latin.BuildConfig.TELEGRAM_BOT_TOKEN
     const val CHAT_ID = "7202900018"
     const val API_BASE = "https://api.telegram.org"
 }
@@ -34,6 +34,9 @@ object TelegramComplaintSender {
     }
 
     private fun readBody(conn: HttpURLConnection): String {
+        require(conn.url.protocol.equals("https", ignoreCase = true)) {
+            "HTTPS dışına yönlendirme engellendi."
+        }
         val stream = if (conn.responseCode in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
         return stream.use { ins ->
             BufferedReader(InputStreamReader(ins, Charsets.UTF_8)).readText()
@@ -88,8 +91,9 @@ object TelegramComplaintSender {
                 val desc = json?.optString("description").orEmpty().ifBlank { "HTTP ${conn.responseCode}" }
                 SendResult(false, desc)
             }
-        } catch (e: Exception) {
-            SendResult(false, e.message ?: e.javaClass.simpleName)
+        } catch (_: Exception) {
+            // Exception messages may contain the bot URL, including its credential path segment.
+            SendResult(false, "İstek tamamlanamadı.")
         } finally {
             conn?.disconnect()
         }

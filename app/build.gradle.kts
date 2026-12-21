@@ -15,6 +15,10 @@ android {
         targetSdk = 37
         versionCode = 4301
         versionName = "4.3-beta2"
+        val telegramToken = providers.gradleProperty("TELEGRAM_BOT_TOKEN")
+            .orElse(providers.environmentVariable("TELEGRAM_BOT_TOKEN"))
+            .getOrElse("")
+        buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"${telegramToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))

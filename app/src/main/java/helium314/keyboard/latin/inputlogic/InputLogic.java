@@ -366,34 +366,6 @@ public final class InputLogic {
         return inputTransaction;
     }
 
-    /**
-     * Replaces the currently composing word (if any) with a sticker/emoji chosen from the
-     * suggestion strip, then refreshes suggestions.
-     */
-    public InputTransaction onPickStickerSuggestion(SettingsValues settingsValues, String stickerText,
-            CapsMode keyboardCapsMode, LatinIME.UIHandler handler) {
-        Event event = Event.createSoftwareTextEvent(stickerText, KeyCode.MULTIPLE_CODE_POINTS, null);
-        InputTransaction inputTransaction = new InputTransaction(settingsValues, event,
-                SystemClock.uptimeMillis(), mSpaceState,
-                getActualCapsMode(settingsValues, keyboardCapsMode));
-        mConnection.beginBatchEdit();
-        if (SpaceState.PHANTOM == mSpaceState && !mWordComposer.isBatchMode()) {
-            insertAutomaticSpaceIfOptionsAndTextAllow(settingsValues);
-        }
-        // commitText replaces the current composing span when there is one
-        mConnection.commitText(stickerText, 1);
-        if (mWordComposer.isComposingWord()) {
-            resetComposingState(true);
-        }
-        mLastComposedWord.deactivate();
-        mConnection.endBatchEdit();
-        mSpaceState = SpaceState.NONE;
-        inputTransaction.setDidAffectContents();
-        inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW);
-        handler.postUpdateSuggestionStrip(InputStyle.NONE);
-        return inputTransaction;
-    }
-
     /** indicates that the next selection update is expected to be a cursor move (though not needed for arrow keys) */
     public void setExpectCursorMove() {
         mCursorMoveExpectedUntil = SystemClock.elapsedRealtime() + 500;

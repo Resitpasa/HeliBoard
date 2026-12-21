@@ -3,6 +3,7 @@ package helium314.keyboard.latin.utils.customization
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -30,11 +31,13 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
+import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 @Serializable
 data class PresetTheme(
+    val schemaVersion: Int = 1,
     val id: String,
     val name: String,
     val description: String = "",
@@ -72,6 +75,10 @@ data class ThemeReview(
 object PresetThemeRepository {
     const val INDEX_URL = "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/index.json"
     private const val PREF_CUSTOM_THEMES = "custom_user_themes"
+    private const val CUSTOM_THEMES_FILE = "custom_themes.json"
+    private const val MAX_THEME_JSON_BYTES = 1024 * 1024
+    private const val MAX_THEME_NAME_LENGTH = 80
+    private const val MAX_THEME_DESCRIPTION_LENGTH = 500
     private const val PREF_THEME_STATS = "theme_stats_json"
     private const val PREF_THEME_REVIEWS = "theme_reviews_json"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
@@ -85,6 +92,9 @@ object PresetThemeRepository {
         val parsed = URL(url.trim())
         if (!parsed.protocol.equals("https", ignoreCase = true)) {
             throw IllegalArgumentException("Yalnızca HTTPS adresleri destekleniyor.")
+        }
+        if (parsed.host.isBlank() || parsed.userInfo != null) {
+            throw IllegalArgumentException("HTTPS adresi geçersiz.")
         }
         return parsed
     }
@@ -102,6 +112,9 @@ object PresetThemeRepository {
             }
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            if (!conn.url.protocol.equals("https", ignoreCase = true)) {
+                throw IllegalArgumentException("HTTPS dışına yönlendirme engellendi.")
+            }
             val input = conn.inputStream
             val out = java.io.ByteArrayOutputStream()
             input.use { ins ->
@@ -137,6 +150,19 @@ object PresetThemeRepository {
     fun downloadPreviewBytes(previewUrl: String): ByteArray {
         if (previewUrl.isBlank()) throw IllegalArgumentException("Önizleme görsel adresi boş.")
         return readResponse(previewUrl, maxBytes = 6 * 1024 * 1024)
+    }
+
+    fun decodeBoundedBitmap(bytes: ByteArray): Bitmap? {
+        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth > 8192 || bounds.outHeight > 8192) return null
+        if (bounds.outWidth.toLong() * bounds.outHeight > 16_000_000L) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = maxOf(1, Integer.highestOneBit(maxOf(bounds.outWidth, bounds.outHeight) / 2048))
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 
     private fun normalizeColorKey(key: String): String = when (key.trim().lowercase()) {
@@ -180,11 +206,24 @@ object PresetThemeRepository {
     private fun isLocalImagePath(url: String): Boolean =
         url.startsWith("/") || url.startsWith("file://")
 
-    private fun readLocalImage(url: String): ByteArray {
+    fun isSafeLocalImage(context: Context, url: String): Boolean = runCatching {
+        if (!isLocalImagePath(url)) false else {
+            val path = if (url.startsWith("file://")) Uri.parse(url).path.orEmpty() else url
+            val root = File(DeviceProtectedUtils.getFilesDir(context), "custom_theme_images").canonicalFile
+            File(path).canonicalFile.path.startsWith(root.path + File.separator)
+        }
+    }.getOrDefault(false)
+
+    private fun readLocalImage(context: Context, url: String): ByteArray {
         val path = if (url.startsWith("file://")) Uri.parse(url).path.orEmpty() else url
         val file = File(path)
-        if (!file.isFile) throw IllegalStateException("Tema görseli bulunamadı.")
-        return file.readBytes()
+        val root = File(DeviceProtectedUtils.getFilesDir(context), "custom_theme_images").canonicalFile
+        val canonical = file.canonicalFile
+        if (!canonical.path.startsWith(root.path + File.separator) || !canonical.isFile) {
+            throw IllegalArgumentException("Tema görselinin konumu güvenli değil.")
+        }
+        if (canonical.length() > 8L * 1024 * 1024) throw IllegalArgumentException("Tema görseli çok büyük.")
+        return canonical.readBytes()
     }
 
     /** Generates a gradient background from theme colors when no image is available. */
@@ -216,12 +255,18 @@ object PresetThemeRepository {
      */
     suspend fun applyTheme(context: Context, theme: PresetTheme): String {
         val appContext = context.applicationContext
-        val bytes = withContext(Dispatchers.IO) {
-            when {
+        withContext(Dispatchers.IO) {
+            val background = when {
                 theme.imageUrl.isBlank() -> generateBackgroundBytes(theme.colors)
-                isLocalImagePath(theme.imageUrl) -> readLocalImage(theme.imageUrl)
+                isLocalImagePath(theme.imageUrl) -> readLocalImage(appContext, theme.imageUrl)
                 else -> downloadImage(theme.imageUrl)
             }
+            val day = Settings.getCustomBackgroundFile(appContext, false, false)
+            val night = Settings.getCustomBackgroundFile(appContext, true, false)
+            day.parentFile?.mkdirs()
+            night.parentFile?.mkdirs()
+            day.writeBytes(background)
+            night.writeBytes(background)
         }
         return withContext(Dispatchers.Main) {
             val prefs = appContext.prefs()
@@ -230,9 +275,6 @@ object PresetThemeRepository {
 
             val dayFile = Settings.getCustomBackgroundFile(appContext, false, false)
             val nightFile = Settings.getCustomBackgroundFile(appContext, true, false)
-            dayFile.parentFile?.mkdirs()
-            dayFile.writeBytes(bytes)
-            nightFile.writeBytes(bytes)
             Settings.clearCachedBackgroundImages()
 
             val colorSettings = buildColorSettings(theme)
@@ -263,9 +305,16 @@ object PresetThemeRepository {
     // --- User-created / imported themes ---
 
     fun loadCustomThemes(context: Context): List<PresetTheme> {
-        val raw = DeviceProtectedUtils.getSharedPreferences(context)
-            .getString(PREF_CUSTOM_THEMES, null) ?: return emptyList()
-        return runCatching { json.decodeFromString(listSerializer, raw) }.getOrDefault(emptyList())
+        val file = File(DeviceProtectedUtils.getFilesDir(context), CUSTOM_THEMES_FILE)
+        val fromFile = if (file.isFile && file.length() <= MAX_THEME_JSON_BYTES) {
+            runCatching { json.decodeFromString(listSerializer, file.readText(Charsets.UTF_8)) }.getOrNull()
+        } else null
+        if (fromFile != null) return fromFile
+        val raw = DeviceProtectedUtils.getSharedPreferences(context).getString(PREF_CUSTOM_THEMES, null)
+            ?: return emptyList()
+        val migrated = runCatching { json.decodeFromString(listSerializer, raw) }.getOrDefault(emptyList())
+        if (migrated.isNotEmpty()) saveCustomThemes(context, migrated)
+        return migrated
     }
 
     private fun saveCustomThemes(context: Context, themes: List<PresetTheme>) {
@@ -273,19 +322,35 @@ object PresetThemeRepository {
         DeviceProtectedUtils.getSharedPreferences(context).edit()
             .putString(PREF_CUSTOM_THEMES, raw)
             .apply()
+        val dir = DeviceProtectedUtils.getFilesDir(context)
+        val destination = File(dir, CUSTOM_THEMES_FILE)
+        val temporary = File(dir, "$CUSTOM_THEMES_FILE.tmp")
+        temporary.writeText(raw, Charsets.UTF_8)
+        if (!temporary.renameTo(destination)) {
+            destination.writeText(raw, Charsets.UTF_8)
+            temporary.delete()
+        }
     }
 
-    fun saveCustomTheme(context: Context, theme: PresetTheme) {
-        val existing = loadCustomThemes(context).filterNot { it.id == theme.id }
-        saveCustomThemes(context, listOf(theme) + existing)
+    suspend fun saveCustomTheme(context: Context, theme: PresetTheme) = withContext(Dispatchers.IO) {
+        val safeId = theme.id.takeIf { it.startsWith("custom_") || it.startsWith("imported_") }
+            ?: "custom_${UUID.randomUUID()}"
+        val safeTheme = theme.copy(
+            schemaVersion = 1,
+            id = safeId,
+            name = theme.name.trim().take(MAX_THEME_NAME_LENGTH).ifBlank { "Özel tema" },
+            description = theme.description.take(MAX_THEME_DESCRIPTION_LENGTH),
+        )
+        val existing = loadCustomThemes(context).filterNot { it.id == safeTheme.id }
+        saveCustomThemes(context, listOf(safeTheme) + existing)
     }
 
-    fun deleteCustomTheme(context: Context, id: String) {
+    suspend fun deleteCustomTheme(context: Context, id: String) = withContext(Dispatchers.IO) {
         saveCustomThemes(context, loadCustomThemes(context).filterNot { it.id == id })
     }
 
     /** Moves/saves a theme in the community gallery section. */
-    fun markThemeCommunity(context: Context, theme: PresetTheme): PresetTheme {
+    suspend fun markThemeCommunity(context: Context, theme: PresetTheme): PresetTheme {
         val shared = theme.copy(community = true)
         saveCustomTheme(context, shared)
         return shared
@@ -383,10 +448,20 @@ object PresetThemeRepository {
     /** Copies a picked image into the app-private directory and returns the saved file. */
     fun copyImageToAppStorage(context: Context, uri: Uri): File {
         val dir = File(DeviceProtectedUtils.getFilesDir(context), "custom_theme_images").apply { mkdirs() }
-        val file = File(dir, "custom_${System.currentTimeMillis()}.img")
+        val file = File(dir, "custom_${UUID.randomUUID()}.img")
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Görsel okunamadı.")
-        input.use { ins -> file.outputStream().use { outs -> ins.copyTo(outs) } }
+        input.use { ins -> file.outputStream().use { outs ->
+            val buffer = ByteArray(16 * 1024)
+            var total = 0L
+            while (true) {
+                val count = ins.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= 8L * 1024 * 1024) { "Görsel dosyası çok büyük." }
+                outs.write(buffer, 0, count)
+            }
+        } }
         if (file.length() == 0L) throw IllegalStateException("Seçilen görsel boş.")
         return file
     }
@@ -623,6 +698,7 @@ object PresetThemeRepository {
     fun buildThemeLink(theme: PresetTheme): String = "$THEME_LINK_PREFIX${encodeThemePayload(theme)}"
 
     private fun decodePayloadBytes(payload: String): ByteArray? {
+        if (payload.length > MAX_THEME_JSON_BYTES * 2) return null
         val variants = listOf(
             Base64.URL_SAFE or Base64.NO_WRAP,
             Base64.DEFAULT,
@@ -632,6 +708,20 @@ object PresetThemeRepository {
             if (decoded != null) return decoded
         }
         return null
+    }
+
+    private fun readLimited(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        input.use { stream ->
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= limit) { "Tema verisi çok büyük." }
+                output.write(buffer, 0, count)
+            }
+        }
+        return output.toByteArray()
     }
 
     /** Imports a theme from an openboard://theme/ deep link, QR payload, JSON or HTTPS URL. */
@@ -663,7 +753,7 @@ object PresetThemeRepository {
         if (bytes != null && bytes.isNotEmpty()) {
             val isGzip = bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
             val jsonBytes = if (isGzip) {
-                GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+                readLimited(GZIPInputStream(ByteArrayInputStream(bytes)), MAX_THEME_JSON_BYTES)
             } else bytes
             val text = jsonBytes.toString(Charsets.UTF_8)
             return parseThemeJson(text)
@@ -676,6 +766,7 @@ object PresetThemeRepository {
     fun parseThemeJson(raw: String): PresetTheme {
         val text = raw.trim()
         if (text.isEmpty()) throw IllegalArgumentException("Tema JSON'u boş.")
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_THEME_JSON_BYTES) { "Tema verisi çok büyük." }
         val single = runCatching { json.decodeFromString(PresetTheme.serializer(), text) }.getOrNull()
         val parsed = single ?: runCatching { json.decodeFromString(listSerializer, text) }.getOrNull()?.firstOrNull()
             ?: throw IllegalArgumentException("Geçersiz tema JSON'u.")
@@ -683,7 +774,29 @@ object PresetThemeRepository {
         val id = parsed.id.ifBlank { "imported_${System.currentTimeMillis()}" }
         val name = parsed.name.ifBlank { id }
         val preview = parsed.previewUrl.ifBlank { parsed.imageUrl }
-        return parsed.copy(id = id, name = name, previewUrl = preview)
+        require(name.length <= MAX_THEME_NAME_LENGTH) { "Tema adı çok uzun." }
+        require(parsed.description.length <= MAX_THEME_DESCRIPTION_LENGTH) { "Tema açıklaması çok uzun." }
+        require(parsed.colors.size <= 32 && parsed.colors.all { it.key.length <= 64 && it.value.length <= 32 }) {
+            "Tema renk bilgisi geçersiz."
+        }
+        val allowedColorKeys = setOf(
+            "background", "keyboard_background", "keys", "key", "key_background", "functional_keys",
+            "functionalkeys", "functional", "spacebar", "space_bar", "text", "key_text", "hint_text",
+            "hinttext", "accent", "accent_color", "suggestion_text", "suggestiontext", "suggestions",
+            "spacebar_text", "spacebartext", "gesture", "gesture_trail",
+        )
+        val safeColors = parsed.colors.filter { (key, value) ->
+            key.trim().lowercase() in allowedColorKeys && parseColor(value) != null
+        }
+        require(safeColors.isNotEmpty()) { "Tema renk paleti geçersiz." }
+        listOf(parsed.imageUrl, preview).filter { it.isNotBlank() }.forEach { imageUrl ->
+            require(imageUrl.length <= 2048) { "Tema görsel adresi çok uzun." }
+            require(imageUrl.startsWith("https://", ignoreCase = true)) {
+                "İçe aktarılan tema görsellerinde yalnızca HTTPS adresleri kullanılabilir."
+            }
+            httpsUrl(imageUrl)
+        }
+        return parsed.copy(schemaVersion = 1, id = id, name = name, previewUrl = preview, colors = safeColors)
     }
 
     /** Imports a theme from either a raw JSON string or an HTTPS URL returning JSON. */
