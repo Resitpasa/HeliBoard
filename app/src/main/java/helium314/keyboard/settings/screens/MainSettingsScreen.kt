@@ -25,6 +25,7 @@ import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.settings.preferences.PreferenceCategory
 import helium314.keyboard.latin.utils.previewDark
 import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
 import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
@@ -78,23 +79,6 @@ fun MainSettingsScreen(
                     onClick = onClickToolbar,
                     icon = R.drawable.ic_settings_toolbar
                 ) { NextScreenIcon() }
-                Preference(
-                    name = stringResource(R.string.customization_screen_title),
-                    onClick = onClickCustomization,
-                    icon = R.drawable.ic_settings_appearance
-                ) { NextScreenIcon() }
-                Preference(
-                    name = stringResource(R.string.preset_themes_title),
-                    description = stringResource(R.string.preset_themes_summary),
-                    onClick = onClickPresetThemes,
-                    icon = R.drawable.ic_settings_appearance
-                ) { NextScreenIcon() }
-                Preference(
-                    name = stringResource(R.string.complaint_screen_title),
-                    description = stringResource(R.string.complaint_screen_summary),
-                    onClick = onClickComplaint,
-                    icon = R.drawable.ic_settings_about
-                ) { NextScreenIcon() }
                 if (JniUtils.sHaveGestureLib)
                     Preference(
                         name = stringResource(R.string.settings_screen_gesture),
@@ -131,6 +115,26 @@ fun MainSettingsScreen(
                 Preference(
                     name = stringResource(R.string.settings_screen_about),
                     onClick = onClickAbout,
+                    icon = R.drawable.ic_settings_about
+                ) { NextScreenIcon() }
+
+                PreferenceCategory(stringResource(R.string.custom_section_title))
+                Preference(
+                    name = stringResource(R.string.customization_screen_title),
+                    description = stringResource(R.string.customization_screen_summary),
+                    onClick = onClickCustomization,
+                    icon = R.drawable.ic_settings_appearance
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.preset_themes_title),
+                    description = stringResource(R.string.preset_themes_summary),
+                    onClick = onClickPresetThemes,
+                    icon = R.drawable.ic_settings_appearance
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.complaint_screen_title),
+                    description = stringResource(R.string.complaint_screen_summary),
+                    onClick = onClickComplaint,
                     icon = R.drawable.ic_settings_about
                 ) { NextScreenIcon() }
             }

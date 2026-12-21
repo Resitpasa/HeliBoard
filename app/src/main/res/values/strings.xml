@@ -1504,4 +1504,6 @@ New dictionary:
     <string name="custom_theme_name_required">Lütfen tema adı girin.</string>
     <string name="custom_theme_invalid_colors">Geçersiz renk değeri: %s</string>
     <string name="custom_theme_deleted">Tema silindi.</string>
+    <string name="custom_section_title">Özel Özellikler</string>
+    <string name="customization_screen_summary">Tema, animasyon, tuş düzeni, ses, hareket, profil ve yapay zeka ayarları</string>
 </resources>

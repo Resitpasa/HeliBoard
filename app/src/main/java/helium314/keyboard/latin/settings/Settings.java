@@ -264,6 +264,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_ENTER_KEY_STYLE = "enter_key_style";
     public static final String PREF_SUGGESTION_BAR_VISIBLE = "suggestion_bar_visible";
     public static final String PREF_SUGGESTION_BAR_HEIGHT = "suggestion_bar_height";
+    public static final String PREF_KEY_CORNER_RADIUS = "key_corner_radius";
+    public static final String PREF_KEY_BORDER_WIDTH = "key_border_width";
+    public static final String PREF_KEY_TRANSPARENCY = "key_transparency";
+    public static final String PREF_ANIMATION_CURVE = "animation_curve";
+    public static final String PREF_REDUCE_MOTION = "reduce_motion";
+    public static final String PREF_VIBRATION_ENABLED = "vibration_enabled";
 
     // Emoji
     public static final String PREF_EMOJI_MAX_SDK = "emoji_max_sdk";

@@ -2,6 +2,7 @@ package helium314.keyboard.settings.screens
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,6 +36,7 @@ import helium314.keyboard.latin.ai.AiAssistantClient
 import helium314.keyboard.latin.ai.MacroPaletteActivity
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.customization.AiConfigAgent
 import helium314.keyboard.latin.utils.customization.AnimatedBackgroundType
 import helium314.keyboard.latin.utils.customization.CustomizationManager
 import helium314.keyboard.latin.utils.customization.GestureAction
@@ -41,350 +45,562 @@ import helium314.keyboard.latin.utils.customization.PerAppProfile
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.preferences.SwitchPreference
+import kotlinx.coroutines.launch
 
 @Composable
-fun CustomizationScreen(onClickBack: () -> Unit) {
+fun CustomizationScreen(
+    onClickBack: () -> Unit,
+    onClickPresetThemes: () -> Unit = {},
+) {
     val ctx = LocalContext.current
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = "Özelleştirme ve Gelişmiş Ayarlar",
+        title = stringResource(R.string.customization_screen_title),
         settings = emptyList<Any?>(),
         content = {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                // ------------------------------------------------ Animations / background
-                SectionHeader(
-                    "Klavye Animasyonları",
-                    "Arka plan ve tuş basış animasyonlarını tek anahtarla açıp kapatın. Varsayılan olarak kapalıdır ve pil dostudur."
-                )
-                TogglePref(
-                    "Animasyonları etkinleştir",
-                    "Hareketli arka plan ve tuş efektleri için genel ana anahtar.",
-                    Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
-                    Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED
-                )
-                ChoicePref(
-                    "Tuş basış efekti",
-                    Settings.PREF_KEY_PRESS_ANIMATION_STYLE,
-                    Defaults.PREF_KEY_PRESS_ANIMATION_STYLE,
-                    listOf(
-                        "Kapalı" to KeyAnimationStyle.NONE,
-                        "Dalga (ripple)" to KeyAnimationStyle.RIPPLE,
-                        "Neon parlama" to KeyAnimationStyle.NEON_GLOW,
-                        "Zıplama" to KeyAnimationStyle.SCALE_BOUNCE,
-                        "Solma dalgası" to KeyAnimationStyle.FADE_WAVE,
-                        "Çoklu dalga" to KeyAnimationStyle.WAVE,
-                        "Parçacık patlaması" to KeyAnimationStyle.PARTICLE_BURST,
-                        "3B basma derinliği" to KeyAnimationStyle.DEPTH_3D
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+
+                // ================================================= 1. Görünüm ve Temalar
+                CollapsibleSection(
+                    key = "appearance",
+                    title = "Görünüm ve Temalar",
+                    description = "Hazır temalar, yapay zeka ile tema oluşturma, arka plan ve animasyonlu arka plan, buzlu cam/saydamlık, otomatik renk paleti ve yazı tipi ayarları.",
+                    defaultExpanded = true
+                ) {
+                    Button(onClick = onClickPresetThemes, modifier = Modifier.fillMaxWidth()) {
+                        Text("Hazır Temaları Aç")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AiThemeCreatorBox(ctx, "AI ile Tema Oluştur")
+                    Spacer(Modifier.height(10.dp))
+
+                    SubHeader("Hareketli Arka Plan")
+                    TogglePref(
+                        "Hareketli arka planı etkinleştir",
+                        "Klavye arkasında animasyonlu bir katman gösterir.",
+                        Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
+                        Defaults.PREF_ANIMATED_BACKGROUND_ENABLED
                     )
-                )
-                IntField("Efekt yoğunluğu (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
-                IntField("Efekt hızı (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
-
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Hareketli Arka Plan",
-                    "Gradyan akışı, yıldız/parçacık veya GIF tabanlı hareketli arka plan seçin; hız ve yoğunluk ayarlarını yapın."
-                )
-                TogglePref(
-                    "Hareketli arka planı etkinleştir",
-                    "Klavye arkasında animasyonlu bir katman gösterir.",
-                    Settings.PREF_ANIMATED_BACKGROUND_ENABLED,
-                    Defaults.PREF_ANIMATED_BACKGROUND_ENABLED
-                )
-                ChoicePref(
-                    "Hareketli arka plan türü",
-                    Settings.PREF_ANIMATED_BACKGROUND_TYPE,
-                    Defaults.PREF_ANIMATED_BACKGROUND_TYPE,
-                    listOf(
-                        "Gradyan akışı" to AnimatedBackgroundType.GRADIENT,
-                        "Parçacık" to AnimatedBackgroundType.PARTICLES,
-                        "Yıldızlar" to AnimatedBackgroundType.STARS,
-                        "GIF" to AnimatedBackgroundType.GIF,
-                        "Döngü" to AnimatedBackgroundType.IMAGE_LOOP,
-                        "Kapalı" to AnimatedBackgroundType.NONE
+                    ChoicePref(
+                        "Hareketli arka plan türü",
+                        Settings.PREF_ANIMATED_BACKGROUND_TYPE,
+                        Defaults.PREF_ANIMATED_BACKGROUND_TYPE,
+                        listOf(
+                            "Gradyan akışı" to AnimatedBackgroundType.GRADIENT,
+                            "Parçacık" to AnimatedBackgroundType.PARTICLES,
+                            "Yıldızlar" to AnimatedBackgroundType.STARS,
+                            "GIF" to AnimatedBackgroundType.GIF,
+                            "Döngü" to AnimatedBackgroundType.IMAGE_LOOP,
+                            "Kapalı" to AnimatedBackgroundType.NONE
+                        )
                     )
-                )
-                IntField("Arka plan hızı (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
-                IntField("Arka plan yoğunluğu (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
-                TextPref(
-                    "GIF / arka plan dosya yolu",
-                    "GIF türü için cihazdaki .gif dosyasının tam yolunu yazın; bulunamazsa güvenli olarak gradyan gösterilir.",
-                    Settings.PREF_ANIMATED_BACKGROUND_URI,
-                    Defaults.PREF_ANIMATED_BACKGROUND_URI
-                )
-                TogglePref(
-                    "Pil tasarrufunda hareketi azalt",
-                    "Güç tasarrufu açıkken animasyonları otomatik olarak duraklatır.",
-                    Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
-                    Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER
-                )
-                TogglePref(
-                    "Arka plan resminden otomatik renk paleti",
-                    "Dynamic/Auto Palette: arka plan görselinin baskın renklerini klavye paletine dönüştürmeyi dener; başarısız olursa mevcut renkler korunur.",
-                    Settings.PREF_AUTO_PALETTE_ENABLED,
-                    Defaults.PREF_AUTO_PALETTE_ENABLED
-                )
-
-                // ------------------------------------------------ Key shape / RGB / touch
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Tuş Görünümü, Renkler ve Dokunma Efektleri",
-                    "Tuş şekli, gökkuşağı/RGB renk modu ve basışta parçacık, dalga, neon, 3B derinlik gibi efektleri özelleştirin."
-                )
-                ChoicePref(
-                    "Tuş şekli",
-                    Settings.PREF_KEY_SHAPE,
-                    Defaults.PREF_KEY_SHAPE,
-                    listOf(
-                        "Kare" to "square",
-                        "Yuvarlak" to "rounded",
-                        "Kapsül" to "capsule",
-                        "Altıgen" to "hexagon"
+                    IntField("Arka plan hızı (0-100)", Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED)
+                    IntField("Arka plan yoğunluğu (0-100)", Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY)
+                    TextPref(
+                        "GIF / arka plan dosya yolu",
+                        "GIF türü için cihazdaki .gif dosyasının tam yolunu yazın; bulunamazsa güvenli olarak gradyan gösterilir.",
+                        Settings.PREF_ANIMATED_BACKGROUND_URI,
+                        Defaults.PREF_ANIMATED_BACKGROUND_URI
                     )
-                )
-                TogglePref(
-                    "Tuş başına RGB / gökkuşağı gradyan modu",
-                    "Klavye üzerinde hareketli gökkuşağı renk tonları uygular.",
-                    Settings.PREF_KEY_RGB_ENABLED,
-                    Defaults.PREF_KEY_RGB_ENABLED
-                )
-                IntField("RGB renk hızı (0-100)", Settings.PREF_KEY_RGB_SPEED, Defaults.PREF_KEY_RGB_SPEED)
-
-                // ------------------------------------------------ Glass / transparency
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Buzlu Cam / Glassmorphism",
-                    "Yarı saydam ve bulanık klavye görünümü için cam efektini ve saydamlık oranlarını ayarlayın."
-                )
-                TogglePref(
-                    "Buzlu cam (glassmorphism) modu",
-                    "Klavyeye blur ve saydamlık hissi veren cam efektini etkinleştirir.",
-                    Settings.PREF_GLASS_MODE_ENABLED,
-                    Defaults.PREF_GLASS_MODE_ENABLED
-                )
-                IntField("Cam bulanıklığı (0-100)", Settings.PREF_GLASS_BLUR, Defaults.PREF_GLASS_BLUR)
-                IntField("Cam saydamlığı (0-100)", Settings.PREF_GLASS_ALPHA, Defaults.PREF_GLASS_ALPHA)
-                IntField("Klavye saydamlığı (0-100)", Settings.PREF_KEYBOARD_TRANSPARENCY, Defaults.PREF_KEYBOARD_TRANSPARENCY)
-                IntField("Arka plan karartma (0-100)", Settings.PREF_BACKGROUND_DIM, Defaults.PREF_BACKGROUND_DIM)
-                IntField("Arka plan bulanıklığı (0-100)", Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR)
-
-                // ------------------------------------------------ Key preview popup
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Tuş Basış Balonu (Harf Önizleme)",
-                    "Tuşa basıldığında büyütülmüş harf balonunu göster veya gizle; boyut ve stilini seç."
-                )
-                TogglePref(
-                    "Harf balonunu göster",
-                    "Kapalıyken tuş basışında büyütülmüş önizleme balonu gösterilmez.",
-                    Settings.PREF_KEY_PREVIEW_ENABLED,
-                    Defaults.PREF_KEY_PREVIEW_ENABLED
-                )
-                ChoicePref(
-                    "Balon boyutu",
-                    Settings.PREF_KEY_PREVIEW_SIZE,
-                    Defaults.PREF_KEY_PREVIEW_SIZE,
-                    listOf("Küçük" to "small", "Normal" to "normal", "Büyük" to "large")
-                )
-                ChoicePref(
-                    "Balon stili",
-                    Settings.PREF_KEY_PREVIEW_STYLE,
-                    Defaults.PREF_KEY_PREVIEW_STYLE,
-                    listOf("Yuvarlak" to "rounded", "Kare" to "square", "Konuşma balonu" to "bubble")
-                )
-
-                // ------------------------------------------------ Sound / vibration
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Mekanik Klavye Ses ve Titreşim Paketleri",
-                    "Blue/Brown/Red switch, pop ve daktilo sesleri ile çift tık, yumuşak ve mekanik titreşim desenleri."
-                )
-                ChoicePref(
-                    "Mekanik ses paketi",
-                    Settings.PREF_SOUND_PACK,
-                    Defaults.PREF_SOUND_PACK,
-                    listOf(
-                        "Varsayılan" to "default",
-                        "Blue Switch" to "blue_switch",
-                        "Brown Switch" to "brown_switch",
-                        "Red Switch" to "red_switch",
-                        "Pop" to "pop",
-                        "Daktilo" to "typewriter"
+                    TogglePref(
+                        "Arka plan resminden otomatik renk paleti",
+                        "Arka plan görselinin baskın renklerini klavye paletine dönüştürmeyi dener; başarısız olursa mevcut renkler korunur.",
+                        Settings.PREF_AUTO_PALETTE_ENABLED,
+                        Defaults.PREF_AUTO_PALETTE_ENABLED
                     )
-                )
-                IntField("Ses paketi seviyesi (0-100)", Settings.PREF_SOUND_PACK_VOLUME, Defaults.PREF_SOUND_PACK_VOLUME)
-                ChoicePref(
-                    "Titreşim deseni",
-                    Settings.PREF_VIBRATION_PATTERN,
-                    Defaults.PREF_VIBRATION_PATTERN,
-                    listOf(
-                        "Varsayılan" to "default",
-                        "Yumuşak" to "soft",
-                        "Çift tık" to "double_tap",
-                        "Mekanik" to "mechanical"
+
+                    SubHeader("Buzlu Cam / Saydamlık")
+                    TogglePref(
+                        "Buzlu cam (glassmorphism) modu",
+                        "Klavyeye blur ve saydamlık hissi veren cam efektini etkinleştirir.",
+                        Settings.PREF_GLASS_MODE_ENABLED,
+                        Defaults.PREF_GLASS_MODE_ENABLED
                     )
-                )
+                    IntField("Cam bulanıklığı (0-100)", Settings.PREF_GLASS_BLUR, Defaults.PREF_GLASS_BLUR)
+                    IntField("Cam saydamlığı (0-100)", Settings.PREF_GLASS_ALPHA, Defaults.PREF_GLASS_ALPHA)
+                    IntField("Klavye saydamlığı (0-100)", Settings.PREF_KEYBOARD_TRANSPARENCY, Defaults.PREF_KEYBOARD_TRANSPARENCY)
+                    IntField("Arka plan karartma (0-100)", Settings.PREF_BACKGROUND_DIM, Defaults.PREF_BACKGROUND_DIM)
+                    IntField("Arka plan bulanıklığı (0-100)", Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR)
 
-                // ------------------------------------------------ Font
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Yazı Tipi Ayarları",
-                    "Klavye harfleri için sistem, monospace, serif veya el yazısı stilini ve kalınlığı seçin."
-                )
-                ChoicePref(
-                    "Yazı tipi ailesi",
-                    Settings.PREF_FONT_FAMILY,
-                    Defaults.PREF_FONT_FAMILY,
-                    listOf(
-                        "Sistem" to "system",
-                        "Monospace" to "monospace",
-                        "Serif" to "serif",
-                        "El yazısı" to "cursive"
+                    SubHeader("Yazı Tipi")
+                    ChoicePref(
+                        "Yazı tipi ailesi",
+                        Settings.PREF_FONT_FAMILY,
+                        Defaults.PREF_FONT_FAMILY,
+                        listOf(
+                            "Sistem" to "system",
+                            "Monospace" to "monospace",
+                            "Serif" to "serif",
+                            "El yazısı" to "cursive"
+                        )
                     )
-                )
-                IntField("Yazı kalınlığı (100-900)", Settings.PREF_FONT_WEIGHT, Defaults.PREF_FONT_WEIGHT, 100..900)
-
-                // ------------------------------------------------ Sizing
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Boyut ve Aralık İnce Ayarı",
-                    "Klavyenin toplam yüksekliğini, tuş aralıklarını ve satır aralıklarını yüzde olarak ince ayarlayın."
-                )
-                IntField("Toplam klavye yüksekliği (%)", Settings.PREF_KEYBOARD_TOTAL_HEIGHT, Defaults.PREF_KEYBOARD_TOTAL_HEIGHT, 60..150)
-                IntField("Tuş aralığı (%)", Settings.PREF_KEY_GAP_CUSTOM, Defaults.PREF_KEY_GAP_CUSTOM, 0..300)
-                IntField("Satır aralığı (%)", Settings.PREF_ROW_GAP, Defaults.PREF_ROW_GAP, 0..300)
-
-                // ------------------------------------------------ One handed
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Tek Elle Kullanım",
-                    "Klavyeyi sol veya sağ ele göre hizala; eğim ve ölçek değerlerini ayarla."
-                )
-                TogglePref(
-                    "Tek elle kullanım modunu etkinleştir",
-                    "Klavyeyi seçilen tarafa doğru daraltır ve hizalar.",
-                    Settings.PREF_ONE_HANDED_CUSTOM_ENABLED,
-                    Defaults.PREF_ONE_HANDED_CUSTOM_ENABLED
-                )
-                ChoicePref(
-                    "Tek el tarafı",
-                    Settings.PREF_ONE_HANDED_SIDE,
-                    Defaults.PREF_ONE_HANDED_SIDE,
-                    listOf("Sol" to "left", "Sağ" to "right")
-                )
-                IntField("Tek el eğimi (0-25 derece)", Settings.PREF_ONE_HANDED_TILT, Defaults.PREF_ONE_HANDED_TILT, 0..25)
-                IntField("Tek el ölçeği (50-100 %)", Settings.PREF_ONE_HANDED_SCALE_CUSTOM, Defaults.PREF_ONE_HANDED_SCALE_CUSTOM, 50..100)
-
-                // ------------------------------------------------ Quick strip
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Üstte Kaydırılabilir Kısayol / Hızlı Yapıştırma Şeridi",
-                    "Klavyenin üstünde sık kullanılan metinleri tek dokunuşla yapıştırmak için kaydırılabilir bir şerit gösterir."
-                )
-                TogglePref(
-                    "Hızlı kısayol şeridini göster",
-                    "Favori metin ve hızlı yapıştırma öğelerini klavye üstünde gösterir.",
-                    Settings.PREF_QUICK_STRIP_ENABLED,
-                    Defaults.PREF_QUICK_STRIP_ENABLED
-                )
-                TextPref(
-                    "Kısayol öğeleri (| ile ayırın)",
-                    "Örnek: Merhaba|Nasılsın?|Teşekkürler. Öğeler şeritte yatay kaydırılabilir.",
-                    Settings.PREF_QUICK_STRIP_ITEMS,
-                    Defaults.PREF_QUICK_STRIP_ITEMS
-                )
-                IntField("Şerit yüksekliği (%)", Settings.PREF_QUICK_STRIP_HEIGHT, Defaults.PREF_QUICK_STRIP_HEIGHT, 60..180)
-
-                // ------------------------------------------------ Enter / suggestion bar
-                Spacer(Modifier.height(12.dp))
-                SectionHeader(
-                    "Enter Tuşu ve Öneri Çubuğu",
-                    "Enter tuşunda ok, metin veya yeni satır stilini seçin; öneri çubuğunu gösterin/gizleyin ve yüksekliğini ayarlayın."
-                )
-                ChoicePref(
-                    "Enter tuşu stili",
-                    Settings.PREF_ENTER_KEY_STYLE,
-                    Defaults.PREF_ENTER_KEY_STYLE,
-                    listOf("Ok" to "arrow", "Metin" to "text", "Yeni satır" to "new_line")
-                )
-                TogglePref(
-                    "Öneri çubuğunu göster",
-                    "Kelime önerilerinin gösterildiği çubuğu açıp kapatır.",
-                    Settings.PREF_SUGGESTION_BAR_VISIBLE,
-                    Defaults.PREF_SUGGESTION_BAR_VISIBLE
-                )
-                IntField("Öneri çubuğu yüksekliği (%)", Settings.PREF_SUGGESTION_BAR_HEIGHT, Defaults.PREF_SUGGESTION_BAR_HEIGHT, 60..160)
-
-                // ------------------------------------------------ Existing per-app profiles
-                Spacer(Modifier.height(16.dp))
-                SectionHeader(
-                    "Uygulama Bazlı Profiller",
-                    "Ön plandaki uygulamaya göre tema, animasyon ve araç çubuğu ayarlarını otomatik uygulayın."
-                )
-                TogglePref(
-                    stringResource(R.string.per_app_profiles_title),
-                    stringResource(R.string.per_app_profiles_summary),
-                    Settings.PREF_PER_APP_PROFILES_ENABLED,
-                    Defaults.PREF_PER_APP_PROFILES_ENABLED
-                )
-                PerAppProfilesEditor()
-
-                // ------------------------------------------------ Existing gestures
-                Spacer(Modifier.height(16.dp))
-                SectionHeader(
-                    "Özel Kenar Hareketleri",
-                    "Klavye kenarlarından yapılan kaydırmalara imleç, seçim, geri al, pano veya yapay zeka gibi eylemler atayın."
-                )
-                TogglePref(
-                    stringResource(R.string.custom_gestures_title),
-                    stringResource(R.string.custom_gestures_summary),
-                    Settings.PREF_CUSTOM_GESTURES_ENABLED,
-                    Defaults.PREF_CUSTOM_GESTURES_ENABLED
-                )
-                GestureChoicePref("Sol kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)
-                GestureChoicePref("Sağ kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)
-                GestureChoicePref("Üst kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)
-                GestureChoicePref("Alt kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)
-
-                // ------------------------------------------------ Existing macros
-                Spacer(Modifier.height(16.dp))
-                SectionHeader(
-                    "Makrolar ve Kısayollar",
-                    "Tarih/saat değişkenleri, pano metni ve çok adımlı hızlı eylem şablonları oluşturup çalıştırın."
-                )
-                Button(onClick = { ctx.startActivity(Intent(ctx, MacroPaletteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                    Text("Makro paletini aç")
+                    IntField("Yazı kalınlığı (100-900)", Settings.PREF_FONT_WEIGHT, Defaults.PREF_FONT_WEIGHT, 100..900)
                 }
 
-                // ------------------------------------------------ Existing AI
+                // ================================================= 2. Tuşlar ve Düzen
+                CollapsibleSection(
+                    key = "keys_layout",
+                    title = "Tuşlar ve Düzen",
+                    description = "Tuş şekli, köşe yuvarlaklığı, kenarlık, saydamlık, RGB, harf balonu, klavye yüksekliği, aralıklar, tek elle kullanım, kısayol şeridi ve Enter tuşu.",
+                    defaultExpanded = false
+                ) {
+                    SubHeader("Tuş Görünümü")
+                    ChoicePref(
+                        "Tuş şekli",
+                        Settings.PREF_KEY_SHAPE,
+                        Defaults.PREF_KEY_SHAPE,
+                        listOf(
+                            "Kare" to "square",
+                            "Yuvarlak" to "rounded",
+                            "Kapsül" to "capsule",
+                            "Altıgen" to "hexagon"
+                        )
+                    )
+                    IntField("Köşe yuvarlaklığı (0-40)", Settings.PREF_KEY_CORNER_RADIUS, Defaults.PREF_KEY_CORNER_RADIUS, 0..40)
+                    TogglePref(
+                        "Tuş kenarlıklarını göster",
+                        "Tuşlar arasında ince kenarlık çizer.",
+                        Settings.PREF_THEME_KEY_BORDERS,
+                        Defaults.PREF_THEME_KEY_BORDERS
+                    )
+                    IntField("Kenarlık kalınlığı (0-10)", Settings.PREF_KEY_BORDER_WIDTH, Defaults.PREF_KEY_BORDER_WIDTH, 0..10)
+                    IntField("Tuş saydamlığı (0-100)", Settings.PREF_KEY_TRANSPARENCY, Defaults.PREF_KEY_TRANSPARENCY)
+                    TogglePref(
+                        "Tuş başına RGB / gökkuşağı gradyan modu",
+                        "Klavye üzerinde hareketli gökkuşağı renk tonları uygular.",
+                        Settings.PREF_KEY_RGB_ENABLED,
+                        Defaults.PREF_KEY_RGB_ENABLED
+                    )
+                    IntField("RGB renk hızı (0-100)", Settings.PREF_KEY_RGB_SPEED, Defaults.PREF_KEY_RGB_SPEED)
+
+                    SubHeader("Harf Balonu (Tuş Basış Önizleme)")
+                    TogglePref(
+                        "Harf balonunu göster",
+                        "Kapalıyken tuş basışında büyütülmüş önizleme balonu gösterilmez.",
+                        Settings.PREF_KEY_PREVIEW_ENABLED,
+                        Defaults.PREF_KEY_PREVIEW_ENABLED
+                    )
+                    ChoicePref(
+                        "Balon boyutu",
+                        Settings.PREF_KEY_PREVIEW_SIZE,
+                        Defaults.PREF_KEY_PREVIEW_SIZE,
+                        listOf("Küçük" to "small", "Normal" to "normal", "Büyük" to "large")
+                    )
+                    ChoicePref(
+                        "Balon stili",
+                        Settings.PREF_KEY_PREVIEW_STYLE,
+                        Defaults.PREF_KEY_PREVIEW_STYLE,
+                        listOf("Yuvarlak" to "rounded", "Kare" to "square", "Konuşma balonu" to "bubble")
+                    )
+
+                    SubHeader("Boyut ve Aralık")
+                    IntField("Toplam klavye yüksekliği (%)", Settings.PREF_KEYBOARD_TOTAL_HEIGHT, Defaults.PREF_KEYBOARD_TOTAL_HEIGHT, 60..150)
+                    IntField("Tuş aralığı (%)", Settings.PREF_KEY_GAP_CUSTOM, Defaults.PREF_KEY_GAP_CUSTOM, 0..300)
+                    IntField("Satır aralığı (%)", Settings.PREF_ROW_GAP, Defaults.PREF_ROW_GAP, 0..300)
+
+                    SubHeader("Tek Elle Kullanım")
+                    TogglePref(
+                        "Tek elle kullanım modunu etkinleştir",
+                        "Klavyeyi seçilen tarafa doğru daraltır ve hizalar.",
+                        Settings.PREF_ONE_HANDED_CUSTOM_ENABLED,
+                        Defaults.PREF_ONE_HANDED_CUSTOM_ENABLED
+                    )
+                    ChoicePref(
+                        "Tek el tarafı",
+                        Settings.PREF_ONE_HANDED_SIDE,
+                        Defaults.PREF_ONE_HANDED_SIDE,
+                        listOf("Sol" to "left", "Sağ" to "right")
+                    )
+                    IntField("Tek el eğimi (0-25 derece)", Settings.PREF_ONE_HANDED_TILT, Defaults.PREF_ONE_HANDED_TILT, 0..25)
+                    IntField("Tek el ölçeği (50-100 %)", Settings.PREF_ONE_HANDED_SCALE_CUSTOM, Defaults.PREF_ONE_HANDED_SCALE_CUSTOM, 50..100)
+
+                    SubHeader("Favori / Hızlı Kısayol Şeridi ve Araç Çubuğu")
+                    TogglePref(
+                        "Hızlı kısayol şeridini göster",
+                        "Favori metin ve hızlı yapıştırma öğelerini klavye üstünde gösterir.",
+                        Settings.PREF_QUICK_STRIP_ENABLED,
+                        Defaults.PREF_QUICK_STRIP_ENABLED
+                    )
+                    TextPref(
+                        "Kısayol öğeleri (| ile ayırın)",
+                        "Örnek: Merhaba|Nasılsın?|Teşekkürler. Öğeler şeritte yatay kaydırılabilir.",
+                        Settings.PREF_QUICK_STRIP_ITEMS,
+                        Defaults.PREF_QUICK_STRIP_ITEMS
+                    )
+                    IntField("Şerit yüksekliği (%)", Settings.PREF_QUICK_STRIP_HEIGHT, Defaults.PREF_QUICK_STRIP_HEIGHT, 60..180)
+                    OutlinedButton(
+                        onClick = { SettingsDestination.navigateTo(SettingsDestination.Toolbar) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Klavye Araç Çubuğu Ayarlarını Aç")
+                    }
+
+                    SubHeader("Enter Tuşu ve Öneri Çubuğu")
+                    ChoicePref(
+                        "Enter tuşu stili",
+                        Settings.PREF_ENTER_KEY_STYLE,
+                        Defaults.PREF_ENTER_KEY_STYLE,
+                        listOf("Ok" to "arrow", "Metin" to "text", "Yeni satır" to "new_line")
+                    )
+                    TogglePref(
+                        "Öneri çubuğunu göster",
+                        "Kelime önerilerinin gösterildiği çubuğu açıp kapatır.",
+                        Settings.PREF_SUGGESTION_BAR_VISIBLE,
+                        Defaults.PREF_SUGGESTION_BAR_VISIBLE
+                    )
+                    IntField("Öneri çubuğu yüksekliği (%)", Settings.PREF_SUGGESTION_BAR_HEIGHT, Defaults.PREF_SUGGESTION_BAR_HEIGHT, 60..160)
+                }
+
+                // ================================================= 3. Animasyon ve Efektler
+                CollapsibleSection(
+                    key = "animations",
+                    title = "Animasyon ve Efektler",
+                    description = "Tuş basış animasyonları, dalga/neon/parçacık/3B efektler, hız ve yoğunluk, animasyon eğrisi ve hareket azaltma.",
+                    defaultExpanded = false
+                ) {
+                    TogglePref(
+                        "Animasyonları etkinleştir",
+                        "Hareketli arka plan ve tuş efektleri için genel ana anahtar.",
+                        Settings.PREF_KEYBOARD_ANIMATIONS_ENABLED,
+                        Defaults.PREF_KEYBOARD_ANIMATIONS_ENABLED
+                    )
+                    ChoicePref(
+                        "Tuş basış efekti",
+                        Settings.PREF_KEY_PRESS_ANIMATION_STYLE,
+                        Defaults.PREF_KEY_PRESS_ANIMATION_STYLE,
+                        listOf(
+                            "Kapalı" to KeyAnimationStyle.NONE,
+                            "Dalga (ripple)" to KeyAnimationStyle.RIPPLE,
+                            "Neon parlama" to KeyAnimationStyle.NEON_GLOW,
+                            "Zıplama" to KeyAnimationStyle.SCALE_BOUNCE,
+                            "Solma dalgası" to KeyAnimationStyle.FADE_WAVE,
+                            "Çoklu dalga" to KeyAnimationStyle.WAVE,
+                            "Parçacık patlaması" to KeyAnimationStyle.PARTICLE_BURST,
+                            "3B basma derinliği" to KeyAnimationStyle.DEPTH_3D
+                        )
+                    )
+                    IntField("Efekt yoğunluğu (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY)
+                    IntField("Efekt hızı (0-100)", Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED)
+                    ChoicePref(
+                        "Animasyon eğrisi",
+                        Settings.PREF_ANIMATION_CURVE,
+                        Defaults.PREF_ANIMATION_CURVE,
+                        listOf(
+                            "Doğrusal" to "linear",
+                            "Yavaş başla" to "ease_in",
+                            "Yavaş bitir" to "ease_out",
+                            "Yumuşak" to "ease_in_out",
+                            "Yaylanma" to "spring"
+                        )
+                    )
+                    TogglePref(
+                        "Hareketi azalt",
+                        "Sistemdeki hareket azaltma tercihine ek olarak tüm klavye animasyonlarını yumuşatır.",
+                        Settings.PREF_REDUCE_MOTION,
+                        Defaults.PREF_REDUCE_MOTION
+                    )
+                    TogglePref(
+                        "Pil tasarrufunda hareketi azalt",
+                        "Güç tasarrufu açıkken animasyonları otomatik olarak duraklatır.",
+                        Settings.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER,
+                        Defaults.PREF_ANIMATED_BACKGROUND_REDUCE_MOTION_BATTERY_SAVER
+                    )
+                }
+
+                // ================================================= 4. Ses ve Titreşim
+                CollapsibleSection(
+                    key = "sound_haptics",
+                    title = "Ses ve Titreşim",
+                    description = "Tuş sesi ve titreşimi açıp kapatma, mekanik ses paketleri ve titreşim desenleri.",
+                    defaultExpanded = false
+                ) {
+                    TogglePref(
+                        "Tuş sesi",
+                        "Klavyeye basıldığında ses çalar.",
+                        Settings.PREF_SOUND_ON,
+                        Defaults.PREF_SOUND_ON
+                    )
+                    TogglePref(
+                        "Titreşim",
+                        "Klavyeye basıldığında dokunsal geri bildirim verir.",
+                        Settings.PREF_VIBRATION_ENABLED,
+                        Defaults.PREF_VIBRATION_ENABLED
+                    )
+                    ChoicePref(
+                        "Mekanik ses paketi",
+                        Settings.PREF_SOUND_PACK,
+                        Defaults.PREF_SOUND_PACK,
+                        listOf(
+                            "Varsayılan" to "default",
+                            "Blue Switch" to "blue_switch",
+                            "Brown Switch" to "brown_switch",
+                            "Red Switch" to "red_switch",
+                            "Pop" to "pop",
+                            "Daktilo" to "typewriter"
+                        )
+                    )
+                    IntField("Ses paketi seviyesi (0-100)", Settings.PREF_SOUND_PACK_VOLUME, Defaults.PREF_SOUND_PACK_VOLUME)
+                    ChoicePref(
+                        "Titreşim deseni",
+                        Settings.PREF_VIBRATION_PATTERN,
+                        Defaults.PREF_VIBRATION_PATTERN,
+                        listOf(
+                            "Varsayılan" to "default",
+                            "Yumuşak" to "soft",
+                            "Çift tık" to "double_tap",
+                            "Mekanik" to "mechanical"
+                        )
+                    )
+                }
+
+                // ================================================= 5. Hareketler, Makrolar ve Profiller
+                CollapsibleSection(
+                    key = "gestures_macros_profiles",
+                    title = "Hareketler, Makrolar ve Profiller",
+                    description = "Özel kenar hareketleri, uygulama bazlı profiller ve tarih/saat/pano destekli makrolar.",
+                    defaultExpanded = false
+                ) {
+                    SubHeader("Özel Kenar Hareketleri")
+                    TogglePref(
+                        stringResource(R.string.custom_gestures_title),
+                        stringResource(R.string.custom_gestures_summary),
+                        Settings.PREF_CUSTOM_GESTURES_ENABLED,
+                        Defaults.PREF_CUSTOM_GESTURES_ENABLED
+                    )
+                    GestureChoicePref("Sol kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_LEFT, Defaults.PREF_GESTURE_ACTION_BORDER_LEFT)
+                    GestureChoicePref("Sağ kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_RIGHT, Defaults.PREF_GESTURE_ACTION_BORDER_RIGHT)
+                    GestureChoicePref("Üst kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_TOP, Defaults.PREF_GESTURE_ACTION_BORDER_TOP)
+                    GestureChoicePref("Alt kenar kaydırma eylemi", Settings.PREF_GESTURE_ACTION_BORDER_BOTTOM, Defaults.PREF_GESTURE_ACTION_BORDER_BOTTOM)
+
+                    SubHeader("Uygulama Bazlı Profiller")
+                    TogglePref(
+                        stringResource(R.string.per_app_profiles_title),
+                        stringResource(R.string.per_app_profiles_summary),
+                        Settings.PREF_PER_APP_PROFILES_ENABLED,
+                        Defaults.PREF_PER_APP_PROFILES_ENABLED
+                    )
+                    PerAppProfilesEditor()
+
+                    SubHeader("Makrolar ve Kısayollar")
+                    Text(
+                        "Tarih/saat değişkenleri, pano metni ve çok adımlı hızlı eylem şablonları oluşturup çalıştırın.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = {
+                            ctx.startActivity(
+                                Intent(ctx, MacroPaletteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Makro paletini aç")
+                    }
+                }
+
+                // ================================================= 6. Yapay Zeka
+                CollapsibleSection(
+                    key = "ai",
+                    title = "Yapay Zeka",
+                    description = "OpenAI uyumlu API ayarları, doğal dille ayar değiştirme ve AI ile otomatik tema oluşturma.",
+                    defaultExpanded = false
+                ) {
+                    TogglePref(
+                        stringResource(R.string.ai_enabled),
+                        stringResource(R.string.ai_enabled_summary),
+                        Settings.PREF_AI_ENABLED,
+                        Defaults.PREF_AI_ENABLED
+                    )
+                    AiSettingsEditor()
+
+                    SubHeader("Yapay Zeka ile Özelleştir")
+                    NaturalLanguageConfigBox(ctx)
+
+                    SubHeader("AI ile Otomatik Tema Oluştur")
+                    AiThemeCreatorBox(ctx, "AI ile Tema Oluştur ve Uygula")
+                }
+
                 Spacer(Modifier.height(16.dp))
-                SectionHeader(
-                    "Yapay Zeka Asistanı",
-                    "OpenAI uyumlu özel API adresi, model ve güvenli saklanan API anahtarıyla hızlı yazma araçları."
-                )
-                TogglePref(
-                    stringResource(R.string.ai_enabled),
-                    stringResource(R.string.ai_enabled_summary),
-                    Settings.PREF_AI_ENABLED,
-                    Defaults.PREF_AI_ENABLED
-                )
-                AiSettingsEditor()
             }
         }
     )
 }
 
 @Composable
-private fun SectionHeader(title: String, description: String) {
-    HorizontalDivider(Modifier.padding(bottom = 10.dp))
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+private fun CollapsibleSection(
+    key: String,
+    title: String,
+    description: String,
+    defaultExpanded: Boolean,
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable(key) { mutableStateOf(defaultExpanded) }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Text(
+                    if (expanded) "▾" else "▸",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+            if (expanded) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubHeader(title: String) {
+    Spacer(Modifier.height(8.dp))
     Text(
-        description,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
+        title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
     )
+}
+
+@Composable
+private fun AiThemeCreatorBox(ctx: android.content.Context, buttonText: String) {
+    val scope = rememberCoroutineScope()
+    var prompt by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var isError by remember { mutableStateOf(false) }
+    Text(
+        "İstediğiniz temayı doğal dille anlatın; yapay zeka renk paletini oluşturup özel tema olarak kaydeder ve klavyeye uygular.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    OutlinedTextField(
+        value = prompt,
+        onValueChange = { prompt = it },
+        label = { Text("Tema isteği (örn. \"gece mavisi neon bir tema\")") },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 2,
+        enabled = !busy
+    )
+    Spacer(Modifier.height(6.dp))
+    Button(
+        onClick = {
+            if (busy) return@Button
+            scope.launch {
+                busy = true
+                isError = false
+                status = "Tema oluşturuluyor…"
+                runCatching { AiConfigAgent.generateAndApplyTheme(ctx, prompt) }
+                    .onSuccess { theme ->
+                        status = "\"${theme.name}\" teması oluşturuldu, kaydedildi ve uygulandı."
+                        prompt = ""
+                        Toast.makeText(ctx, status, Toast.LENGTH_SHORT).show()
+                    }
+                    .onFailure { err ->
+                        isError = true
+                        status = "Tema oluşturulamadı: ${err.message ?: err.javaClass.simpleName}"
+                        Toast.makeText(ctx, status, Toast.LENGTH_LONG).show()
+                    }
+                busy = false
+            }
+        },
+        enabled = !busy && prompt.isNotBlank(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (busy) "Oluşturuluyor…" else buttonText)
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun NaturalLanguageConfigBox(ctx: android.content.Context) {
+    val scope = rememberCoroutineScope()
+    var instruction by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var isError by remember { mutableStateOf(false) }
+    Text(
+        "Örn. \"animasyonları aç, neon efekt, tuş şekli kapsül, klavye yüksekliği 120, mor tema\" gibi doğal dilde yazın; ilgili ayarlar otomatik uygulanır.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    OutlinedTextField(
+        value = instruction,
+        onValueChange = { instruction = it },
+        label = { Text("Ayar değişikliğini doğal dille yazın") },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 2,
+        enabled = !busy
+    )
+    Spacer(Modifier.height(6.dp))
+    Button(
+        onClick = {
+            if (busy) return@Button
+            scope.launch {
+                busy = true
+                isError = false
+                status = "Uygulanıyor…"
+                runCatching { AiConfigAgent.applyNaturalLanguage(ctx, instruction) }
+                    .onSuccess { summary ->
+                        status = "Uygulanan değişiklikler:\n$summary"
+                        instruction = ""
+                    }
+                    .onFailure { err ->
+                        isError = true
+                        status = err.message ?: "Ayarlar uygulanamadı."
+                    }
+                busy = false
+            }
+        },
+        enabled = !busy && instruction.isNotBlank(),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(if (busy) "Uygulanıyor…" else "Yapay Zeka ile Özelleştir ve Uygula")
+    }
+    if (status.isNotBlank()) {
+        Text(
+            status,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
 }
 
 @Composable

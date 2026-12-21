@@ -100,7 +100,10 @@ fun SettingsNavHost(
             ToolbarScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Customization) {
-            CustomizationScreen(onClickBack = ::goBack)
+            CustomizationScreen(
+                onClickBack = ::goBack,
+                onClickPresetThemes = { navController.navigate(SettingsDestination.PresetThemes) }
+            )
         }
         composable(SettingsDestination.PresetThemes) {
             PresetThemesScreen(onClickBack = ::goBack)

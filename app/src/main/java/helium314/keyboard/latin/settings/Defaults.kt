@@ -267,4 +267,10 @@ object Defaults {
     const val PREF_ENTER_KEY_STYLE = "arrow" // arrow, text, new_line
     const val PREF_SUGGESTION_BAR_VISIBLE = true
     const val PREF_SUGGESTION_BAR_HEIGHT = 100 // 60..160 (%)
+    const val PREF_KEY_CORNER_RADIUS = 18 // 0..40
+    const val PREF_KEY_BORDER_WIDTH = 0 // 0..10
+    const val PREF_KEY_TRANSPARENCY = 0 // 0..100
+    const val PREF_ANIMATION_CURVE = "ease_in_out" // linear, ease_in, ease_out, ease_in_out, spring
+    const val PREF_REDUCE_MOTION = false
+    const val PREF_VIBRATION_ENABLED = true
 }

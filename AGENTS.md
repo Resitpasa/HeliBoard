@@ -155,3 +155,11 @@ Implement autonomously (no permission prompts), fix issues until working, and ke
 - `PresetThemesScreen.kt`: "Özel Temalarım" section at top with preview, apply, copy/share JSON, community send, delete; "Kendi Temanı Oluştur / Yükle" AlertDialog with gallery picker (`GetContent`), auto palette extraction, hex fields, save+apply; URL/JSON import card.
 - Added Turkish string resources in `values/strings.xml` and `values-tr/strings.xml`.
 - Verified `./gradlew :app:assembleDebug --stacktrace -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` -> BUILD SUCCESSFUL.
+
+## Progress update (settings reorganization + AI theme/config agent)
+- `MainSettingsScreen.kt`: standard HeliBoard rows kept in order; custom rows (Customization, Preset Themes, Complaint) moved to a bottom `PreferenceCategory("Özel Özellikler")` section with descriptions.
+- `CustomizationScreen.kt`: replaced flat long list with 6 collapsible cards (default only "Görünüm ve Temalar" expanded): Görünüm ve Temalar, Tuşlar ve Düzen, Animasyon ve Efektler, Ses ve Titreşim, Hareketler/Makrolar/Profiller, Yapay Zeka. All existing controls preserved; added shortcut to PresetThemes and Toolbar settings.
+- New prefs/keys/defaults: `PREF_KEY_CORNER_RADIUS`, `PREF_KEY_BORDER_WIDTH`, `PREF_KEY_TRANSPARENCY`, `PREF_ANIMATION_CURVE`, `PREF_REDUCE_MOTION`, `PREF_VIBRATION_ENABLED`.
+- New `AiConfigAgent.kt`: `generateAndApplyTheme` asks configured OpenAI-compatible model for strict theme JSON, parses/saves/applies custom theme; `applyNaturalLanguage` applies Turkish natural-language settings changes offline (animations, background type, key effects/shape, RGB/glass, font, sound/vibration packs, one-handed, suggestion/enter, numeric adjustments, color themes).
+- `CustomizationScreen` AI section includes API settings, "Yapay Zeka ile Özelleştir" natural-language box, and "AI ile Otomatik Tema Oluştur" box; Appearance section also has AI theme creator and Preset Themes shortcut.
+- Verified `./gradlew :app:assembleDebug --stacktrace -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` -> BUILD SUCCESSFUL.
