@@ -36,15 +36,44 @@ data class PresetTheme(
     val imageUrl: String = "",
     val previewUrl: String = "",
     val colors: Map<String, String> = emptyMap(),
+    val community: Boolean = false,
+    // Optional remote statistics; local device statistics are merged on top.
+    val downloads: Int = 0,
+    val rating: Double = 0.0,
+    val ratingCount: Int = 0,
+)
+
+@Serializable
+data class ThemeStats(
+    val downloads: Int = 0,
+    val ratingSum: Int = 0,
+    val ratingCount: Int = 0,
+    val myRating: Int = 0,
+) {
+    val averageRating: Double
+        get() = if (ratingCount > 0) ratingSum.toDouble() / ratingCount else 0.0
+}
+
+@Serializable
+data class ThemeReview(
+    val id: String,
+    val themeId: String,
+    val stars: Int,
+    val comment: String = "",
+    val createdAt: Long = 0L,
 )
 
 object PresetThemeRepository {
     const val INDEX_URL = "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/index.json"
     private const val PREF_CUSTOM_THEMES = "custom_user_themes"
+    private const val PREF_THEME_STATS = "theme_stats_json"
+    private const val PREF_THEME_REVIEWS = "theme_reviews_json"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
     private val prettyJson = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true; prettyPrint = true }
     private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
     private val listSerializer = ListSerializer(PresetTheme.serializer())
+    private val statsSerializer = MapSerializer(String.serializer(), ThemeStats.serializer())
+    private val reviewsSerializer = ListSerializer(ThemeReview.serializer())
 
     private fun httpsUrl(url: String): URL {
         val parsed = URL(url.trim())
@@ -218,6 +247,7 @@ object PresetThemeRepository {
                 colorsJson,
                 dayFile.absolutePath,
             )
+            recordDownload(appContext, safeId)
             // Reload keyboard theme/background if the keyboard is currently attached.
             runCatching { helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload() }
             themeName
@@ -246,6 +276,102 @@ object PresetThemeRepository {
 
     fun deleteCustomTheme(context: Context, id: String) {
         saveCustomThemes(context, loadCustomThemes(context).filterNot { it.id == id })
+    }
+
+    /** Moves/saves a theme in the community gallery section. */
+    fun markThemeCommunity(context: Context, theme: PresetTheme): PresetTheme {
+        val shared = theme.copy(community = true)
+        saveCustomTheme(context, shared)
+        return shared
+    }
+
+    fun loadCommunityThemes(context: Context): List<PresetTheme> =
+        loadCustomThemes(context).filter { it.community }
+
+    fun loadPrivateCustomThemes(context: Context): List<PresetTheme> =
+        loadCustomThemes(context).filterNot { it.community }
+
+    // --- Download counters, ratings and reviews (stored locally) ---
+
+    fun loadThemeStats(context: Context): Map<String, ThemeStats> {
+        val raw = DeviceProtectedUtils.getSharedPreferences(context)
+            .getString(PREF_THEME_STATS, null) ?: return emptyMap()
+        return runCatching { json.decodeFromString(statsSerializer, raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun saveThemeStats(context: Context, stats: Map<String, ThemeStats>) {
+        DeviceProtectedUtils.getSharedPreferences(context).edit()
+            .putString(PREF_THEME_STATS, json.encodeToString(statsSerializer, stats))
+            .apply()
+    }
+
+    fun getThemeStats(context: Context, themeId: String): ThemeStats =
+        loadThemeStats(context)[themeId] ?: ThemeStats()
+
+    /** Merges local statistics with optional remote values shipped in the theme index. */
+    fun mergedStats(theme: PresetTheme, local: ThemeStats?): ThemeStats {
+        val l = local ?: ThemeStats()
+        val remoteCount = theme.ratingCount.coerceAtLeast(0)
+        val remoteSum = (theme.rating.coerceIn(0.0, 5.0) * remoteCount).toInt()
+        return ThemeStats(
+            downloads = l.downloads + theme.downloads.coerceAtLeast(0),
+            ratingSum = l.ratingSum + remoteSum,
+            ratingCount = l.ratingCount + remoteCount,
+            myRating = l.myRating,
+        )
+    }
+
+    fun recordDownload(context: Context, themeId: String) {
+        if (themeId.isBlank()) return
+        val all = loadThemeStats(context).toMutableMap()
+        val current = all[themeId] ?: ThemeStats()
+        all[themeId] = current.copy(downloads = current.downloads + 1)
+        saveThemeStats(context, all)
+    }
+
+    fun loadReviews(context: Context): List<ThemeReview> {
+        val raw = DeviceProtectedUtils.getSharedPreferences(context)
+            .getString(PREF_THEME_REVIEWS, null) ?: return emptyList()
+        return runCatching { json.decodeFromString(reviewsSerializer, raw) }.getOrDefault(emptyList())
+    }
+
+    fun getReviewsForTheme(context: Context, themeId: String): List<ThemeReview> =
+        loadReviews(context).filter { it.themeId == themeId }.sortedByDescending { it.createdAt }
+
+    private fun saveReviews(context: Context, reviews: List<ThemeReview>) {
+        DeviceProtectedUtils.getSharedPreferences(context).edit()
+            .putString(PREF_THEME_REVIEWS, json.encodeToString(reviewsSerializer, reviews))
+            .apply()
+    }
+
+    /**
+     * Adds a star rating + optional comment. If the user already rated this theme on the device,
+     * the previous rating is replaced instead of counted twice.
+     */
+    fun submitReview(context: Context, themeId: String, stars: Int, comment: String): ThemeStats {
+        val safeStars = stars.coerceIn(1, 5)
+        val allStats = loadThemeStats(context).toMutableMap()
+        val current = allStats[themeId] ?: ThemeStats()
+        val newStats = if (current.myRating > 0) {
+            current.copy(ratingSum = current.ratingSum - current.myRating + safeStars, myRating = safeStars)
+        } else {
+            current.copy(ratingSum = current.ratingSum + safeStars, ratingCount = current.ratingCount + 1, myRating = safeStars)
+        }
+        allStats[themeId] = newStats
+        saveThemeStats(context, allStats)
+
+        val reviews = loadReviews(context).toMutableList()
+        val existing = reviews.indexOfFirst { it.themeId == themeId && it.id.startsWith("local_") }
+        val review = ThemeReview(
+            id = "local_${System.currentTimeMillis()}",
+            themeId = themeId,
+            stars = safeStars,
+            comment = comment.trim(),
+            createdAt = System.currentTimeMillis(),
+        )
+        if (existing >= 0) reviews[existing] = review else reviews.add(review)
+        saveReviews(context, reviews)
+        return newStats
     }
 
     /** Copies a picked image into the app-private directory and returns the saved file. */

@@ -163,3 +163,9 @@ Implement autonomously (no permission prompts), fix issues until working, and ke
 - New `AiConfigAgent.kt`: `generateAndApplyTheme` asks configured OpenAI-compatible model for strict theme JSON, parses/saves/applies custom theme; `applyNaturalLanguage` applies Turkish natural-language settings changes offline (animations, background type, key effects/shape, RGB/glass, font, sound/vibration packs, one-handed, suggestion/enter, numeric adjustments, color themes).
 - `CustomizationScreen` AI section includes API settings, "Yapay Zeka ile Özelleştir" natural-language box, and "AI ile Otomatik Tema Oluştur" box; Appearance section also has AI theme creator and Preset Themes shortcut.
 - Verified `./gradlew :app:assembleDebug --stacktrace -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` -> BUILD SUCCESSFUL.
+
+## Progress update (theme gallery, stats/ratings, reviews, trend badges)
+- `PresetThemes.kt`: added `PresetTheme.community` + optional remote stats (`downloads`, `rating`, `ratingCount`), `ThemeStats`, `ThemeReview`; local persistence in `theme_stats_json` / `theme_reviews_json`; `recordDownload` called from `applyTheme`; `submitReview` (replaces user's previous rating), `loadPrivateCustomThemes` / `loadCommunityThemes`, `markThemeCommunity`, `mergedStats`.
+- `PresetThemesScreen.kt`: new "Topluluk Temaları" section and "Topluluğa Tema Yükle" button; create dialog has "Topluluk galerisinde paylaş" switch; sharing marks theme community and sends JSON via Telegram. Every theme card shows download count and average rating, expandable 1-5 star + comment form, review list with dates. Automatic badges "Haftanın Teması" (most downloaded / highest rated fallback) and "Trend" (highest rated); badged themes sorted to the top of their sections.
+- All new UI text is Turkish.
+- Verified `./gradlew :app:assembleDebug --stacktrace -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2` -> BUILD SUCCESSFUL.
