@@ -40,10 +40,18 @@ import helium314.keyboard.latin.utils.customization.LatinImeBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 
 class AiAssistantActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (LatinImeBridge.isCurrentFieldSensitive()) {
+            Toast.makeText(this, "Gizlilik için parola veya PIN alanında Yapay Zekâ kullanılamaz.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         val input = LatinImeBridge.getSelectedOrContextText()
         setContent {
             Theme {
@@ -76,18 +84,36 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
     var output by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var coolingDown by remember { mutableStateOf(false) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
 
     fun runAction() {
+        if (loading || coolingDown) return
+        if (LatinImeBridge.isCurrentFieldSensitive()) {
+            error = "Gizlilik için parola veya PIN alanında ağ isteği gönderilmedi."
+            return
+        }
         val action = selectedAction
         val prompt = if (action == AiAction.CUSTOM) customPrompt.ifBlank { "Aşağıdaki metni iyileştir." } else action.prompt
         loading = true
         error = null
-        scope.launch {
-            val res = withContext(Dispatchers.IO) { AiAssistantClient.run(context, prompt, inputText) }
-            loading = false
-            if (res.ok) output = res.text else error = res.error ?: context.getString(R.string.ai_error_generic)
+        activeJob = scope.launch {
+            try {
+                val res = AiAssistantClient.run(context, prompt, inputText)
+                if (res.ok) output = res.text else error = res.error ?: context.getString(R.string.ai_error_generic)
+            } catch (cancel: CancellationException) {
+                error = "İstek iptal edildi."
+            } catch (exception: Exception) {
+                error = "Ağ isteği başarısız: ${exception.message ?: "bilinmeyen hata"}"
+            } finally {
+                loading = false
+                activeJob = null
+                coolingDown = true
+                scope.launch { delay(1_500); coolingDown = false }
+            }
         }
+        loading = true
     }
 
     LaunchedEffect(Unit) {
@@ -129,8 +155,8 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { runAction() }, enabled = !loading && inputText.isNotBlank()) {
-                Text(if (output.isBlank()) stringResource(R.string.ai_run) else stringResource(R.string.ai_regenerate))
+            Button(onClick = { runAction() }, enabled = !loading && !coolingDown && inputText.isNotBlank()) {
+                Text(if (loading) stringResource(R.string.ai_processing) else if (coolingDown) "Kısa süre bekleyin…" else if (output.isBlank()) stringResource(R.string.ai_run) else stringResource(R.string.ai_regenerate))
             }
             OutlinedButton(onClick = onClose) { Text(stringResource(R.string.ai_cancel)) }
         }
@@ -139,6 +165,7 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
                 CircularProgressIndicator()
                 Text(stringResource(R.string.ai_processing))
             }
+            OutlinedButton(onClick = { activeJob?.cancel() }) { Text("İsteği İptal Et") }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (output.isNotBlank()) {

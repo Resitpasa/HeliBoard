@@ -3,8 +3,10 @@ package helium314.keyboard.latin.utils.customization
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.inputmethod.ExtractedTextRequest
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.utils.InputTypeUtils
 import java.lang.ref.WeakReference
 
 object LatinImeBridge {
@@ -16,6 +18,16 @@ object LatinImeBridge {
         if (imeRef?.get() === ime) imeRef = null
     }
     fun getIme(): LatinIME? = imeRef?.get()
+
+    /** True for password-like and numeric editors (including PIN/card fields without a password hint). */
+    fun isCurrentFieldSensitive(): Boolean = runCatching {
+        val editor = getIme()?.currentInputEditorInfo ?: return@runCatching false
+        val inputType = editor.inputType
+        val hints = "${editor.hintText?.toString().orEmpty()} ${editor.privateImeOptions.orEmpty()}".lowercase()
+        val sensitiveHint = listOf("password", "passcode", "pin", "credit", "card", "cvv", "cvc", "security code", "parola", "şifre", "kart").any(hints::contains)
+        InputTypeUtils.isAnyPasswordInputType(inputType) ||
+            (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER || sensitiveHint
+    }.getOrDefault(false)
 
     fun getSelectedOrContextText(maxChars: Int = 1500): String {
         val ime = getIme() ?: return ""

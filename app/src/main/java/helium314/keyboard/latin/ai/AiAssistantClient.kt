@@ -4,18 +4,33 @@ import android.content.Context
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
+import helium314.keyboard.latin.utils.customization.LatinImeBridge
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import android.os.SystemClock
 
 /** OpenAI-compatible chat client. All blocking networking is confined to [Dispatchers.IO]. */
 object AiAssistantClient {
-    data class Result(val ok: Boolean, val text: String, val error: String? = null, val httpCode: Int? = null)
+    data class Result(
+        val ok: Boolean,
+        val text: String,
+        val error: String? = null,
+        val httpCode: Int? = null,
+        val responseFormatSupported: Boolean? = null,
+        val elapsedMs: Long? = null,
+        val estimatedTokens: Int = 0,
+    )
 
     data class ConnectionConfig(
         val apiUrl: String,
@@ -53,9 +68,14 @@ object AiAssistantClient {
     }
 
     suspend fun run(context: Context, userPrompt: String, inputText: String): Result = withContext(Dispatchers.IO) {
+        if (LatinImeBridge.isCurrentFieldSensitive()) {
+            return@withContext Result(false, "", "Gizlilik için parola veya PIN alanında ağ isteği gönderilmedi.")
+        }
         val prefs = context.prefs()
         if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
-            return@withContext Result(false, "", "Yapay Zeka Asistanı kapalı. Ayarlar bölümünden etkinleştirin.")
+            val disabled = Result(false, "", "Yapay Zekâ Asistanı kapalı. Ayarlar bölümünden etkinleştirin.", estimatedTokens = estimateTokens(userPrompt, inputText, ""))
+            AiRequestHistory.add(context, disabled, "Klavye asistanı", disabled.estimatedTokens)
+            return@withContext disabled
         }
         val config = ConnectionConfig(
             apiUrl = prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty(),
@@ -64,20 +84,34 @@ object AiAssistantClient {
             temperature = prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE),
             maxTokens = prefs.getInt(Settings.PREF_AI_MAX_TOKENS, Defaults.PREF_AI_MAX_TOKENS).coerceIn(1024, 2048),
         )
-        request(config, userPrompt, inputText, jsonMode = false)
+        val result = request(config, userPrompt, inputText, jsonMode = false, cancellationJob = currentCoroutineContext()[Job])
+        currentCoroutineContext().ensureActive()
+        AiRequestHistory.add(context, result, "Klavye asistanı", estimateTokens(userPrompt, inputText, result.text))
+        result
     }
 
     /** Tests draft settings without saving them and does not require the feature toggle to be enabled. */
-    suspend fun testConnection(config: ConnectionConfig): Result = withContext(Dispatchers.IO) {
-        request(config.copy(temperature = 0f, maxTokens = 64), "Sadece OK yaz.", "OK", jsonMode = false)
+    suspend fun testConnection(context: Context, config: ConnectionConfig): Result = withContext(Dispatchers.IO) {
+        val result = request(
+            config.copy(temperature = 0f, maxTokens = 96),
+            "Sadece geçerli JSON döndür, açıklama veya markdown kullanma. Şema: {\"status\":\"OK\"}.",
+            "OK",
+            jsonMode = true,
+            cancellationJob = currentCoroutineContext()[Job],
+        )
+        currentCoroutineContext().ensureActive()
+        AiRequestHistory.add(context, result, "Bağlantı testi", result.estimatedTokens)
+        result
     }
 
-    suspend fun requestJson(context: Context, systemPrompt: String, inputText: String): Result = withContext(Dispatchers.IO) {
+    suspend fun requestJson(context: Context, systemPrompt: String, inputText: String, operation: String = "AI özelleştirme"): Result = withContext(Dispatchers.IO) {
         val prefs = context.prefs()
         if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
-            return@withContext Result(false, "", "Yapay Zeka Asistanı kapalı. Ayarlar bölümünden etkinleştirin.")
+            val disabled = Result(false, "", "Yapay Zekâ Asistanı kapalı. Yerel öneri hazırlandı.", estimatedTokens = estimateTokens(systemPrompt, inputText, ""))
+            AiRequestHistory.add(context, disabled, operation, disabled.estimatedTokens)
+            return@withContext disabled
         }
-        request(
+        val result = request(
             ConnectionConfig(
                 prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty(),
                 prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty(),
@@ -88,10 +122,21 @@ object AiAssistantClient {
             systemPrompt,
             inputText,
             jsonMode = true,
+            cancellationJob = currentCoroutineContext()[Job],
         )
+        currentCoroutineContext().ensureActive()
+        AiRequestHistory.add(context, result, operation, result.estimatedTokens)
+        result
     }
 
-    private fun request(config: ConnectionConfig, systemPrompt: String, inputText: String, jsonMode: Boolean): Result {
+    private fun request(
+        config: ConnectionConfig,
+        systemPrompt: String,
+        inputText: String,
+        jsonMode: Boolean,
+        cancellationJob: Job?,
+    ): Result {
+        val startTime = SystemClock.elapsedRealtime()
         val endpoint = normalizeEndpoint(config.apiUrl)
         val apiKey = normalizeApiKey(config.apiKey)
         val model = config.model.trim()
@@ -112,19 +157,42 @@ object AiAssistantClient {
         if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
 
         return try {
-            val first = execute(endpoint, apiKey, payload)
-            if (jsonMode && (first.httpCode == 400 || first.httpCode == 422)) {
+            val first = execute(endpoint, apiKey, payload, cancellationJob)
+            val final = if (jsonMode && (first.httpCode == 400 || first.httpCode == 422)) {
                 payload.remove("response_format")
-                execute(endpoint, apiKey, payload)
+                execute(endpoint, apiKey, payload, cancellationJob).copy(responseFormatSupported = false)
+            } else if (jsonMode) {
+                first.copy(responseFormatSupported = when (first.httpCode) {
+                    400, 422 -> false
+                    else -> if (first.ok) true else null
+                })
             } else first
+            final.copy(
+                elapsedMs = SystemClock.elapsedRealtime() - startTime,
+                estimatedTokens = estimateTokens(systemPrompt, inputText, final.text),
+            )
         } catch (e: Exception) {
-            Result(false, "", "Ağ isteği başarısız oldu: ${safeError(e.message ?: e.javaClass.simpleName, apiKey)}")
+            if (e is CancellationException) throw e
+            Result(
+                false, "", "Ağ isteği başarısız oldu: ${safeError(e.message ?: e.javaClass.simpleName, apiKey)}",
+                elapsedMs = SystemClock.elapsedRealtime() - startTime,
+                estimatedTokens = estimateTokens(systemPrompt, inputText, ""),
+            )
         }
     }
 
-    private fun execute(endpoint: String, apiKey: String, payload: JSONObject): Result {
+    private fun estimateTokens(system: String, input: String, output: String): Int =
+        ((system.length + input.length + output.length + 3) / 4).coerceAtLeast(1)
+
+    @OptIn(InternalCoroutinesApi::class)
+    private fun execute(endpoint: String, apiKey: String, payload: JSONObject, cancellationJob: Job?): Result {
         var connection: HttpURLConnection? = null
+        val connectionRef = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>()
+        val cancellationHandle = cancellationJob?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
+            if (cause is CancellationException) connectionRef.get()?.disconnect()
+        }
         return try {
+            cancellationJob?.ensureActive()
             connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15_000
@@ -135,6 +203,8 @@ object AiAssistantClient {
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("Authorization", "Bearer $apiKey")
             }
+            connectionRef.set(connection)
+            cancellationJob?.ensureActive()
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -156,8 +226,11 @@ object AiAssistantClient {
             if (text.isBlank()) Result(false, "", "API yanıtı boş (HTTP $code); model içerik döndürmedi.", code)
             else Result(true, text, httpCode = code)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result(false, "", "Ağ isteği başarısız oldu: ${safeError(e.message ?: e.javaClass.simpleName, apiKey)}")
         } finally {
+            cancellationHandle?.dispose()
+            connectionRef.set(null)
             connection?.disconnect()
         }
     }

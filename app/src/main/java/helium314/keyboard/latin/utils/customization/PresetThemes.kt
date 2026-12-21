@@ -72,6 +72,15 @@ data class ThemeReview(
     val createdAt: Long = 0L,
 )
 
+data class AppliedThemeSnapshot(
+    val dayPath: String,
+    val nightPath: String,
+    val dayBytes: ByteArray?,
+    val nightBytes: ByteArray?,
+    val preferenceValues: Map<String, Any?>,
+    val appliedPresetState: CustomizationManager.AppliedPresetState,
+)
+
 object PresetThemeRepository {
     const val INDEX_URL = "https://raw.githubusercontent.com/Resitpasa/HeliBoard/main/themes/index.json"
     private const val PREF_CUSTOM_THEMES = "custom_user_themes"
@@ -299,6 +308,54 @@ object PresetThemeRepository {
             // Reload keyboard theme/background if the keyboard is currently attached.
             runCatching { helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload() }
             themeName
+        }
+    }
+
+    suspend fun captureAppliedTheme(context: Context): AppliedThemeSnapshot = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val day = Settings.getCustomBackgroundFile(appContext, false, false)
+        val night = Settings.getCustomBackgroundFile(appContext, true, false)
+        val prefs = appContext.prefs()
+        val keys = listOf(Settings.PREF_THEME_COLORS, Settings.PREF_THEME_COLORS_NIGHT, Settings.PREF_ANIMATED_BACKGROUND_URI)
+        AppliedThemeSnapshot(
+            dayPath = day.absolutePath,
+            nightPath = night.absolutePath,
+            dayBytes = day.takeIf { it.isFile && it.length() <= 8L * 1024 * 1024 }?.readBytes(),
+            nightBytes = night.takeIf { it.isFile && it.length() <= 8L * 1024 * 1024 }?.readBytes(),
+            preferenceValues = keys.associateWith { prefs.all[it] },
+            appliedPresetState = CustomizationManager.getAppliedPresetState(appContext),
+        )
+    }
+
+    suspend fun restoreAppliedTheme(context: Context, snapshot: AppliedThemeSnapshot) {
+        val appContext = context.applicationContext
+        withContext(Dispatchers.IO) {
+            fun restoreFile(path: String, bytes: ByteArray?) {
+                val file = File(path)
+                if (bytes == null) file.delete() else {
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(bytes)
+                }
+            }
+            restoreFile(snapshot.dayPath, snapshot.dayBytes)
+            restoreFile(snapshot.nightPath, snapshot.nightBytes)
+        }
+        withContext(Dispatchers.Main) {
+            val editor = appContext.prefs().edit()
+            snapshot.preferenceValues.forEach { (key, value) ->
+                if (value == null) editor.remove(key) else when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.apply()
+            CustomizationManager.restoreAppliedPresetState(appContext, snapshot.appliedPresetState)
+            Settings.clearCachedBackgroundImages()
+            CustomizationManager.refresh(appContext)
         }
     }
 

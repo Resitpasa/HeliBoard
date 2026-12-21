@@ -186,6 +186,30 @@ object CustomizationManager {
             .apply()
     }
 
+    data class AppliedPresetState(val id: String?, val name: String?, val colors: String?, val image: String?)
+
+    fun getAppliedPresetState(context: Context): AppliedPresetState {
+        val prefs = DeviceProtectedUtils.getSharedPreferences(context)
+        return AppliedPresetState(
+            prefs.getString(PREF_APPLIED_PRESET_THEME_ID, null),
+            prefs.getString(PREF_APPLIED_PRESET_THEME_NAME, null),
+            prefs.getString(PREF_APPLIED_PRESET_THEME_COLORS, null),
+            prefs.getString(PREF_APPLIED_PRESET_THEME_IMAGE, null),
+        )
+    }
+
+    fun restoreAppliedPresetState(context: Context, state: AppliedPresetState) {
+        val editor = DeviceProtectedUtils.getSharedPreferences(context).edit()
+        fun put(key: String, value: String?) {
+            if (value == null) editor.remove(key) else editor.putString(key, value)
+        }
+        put(PREF_APPLIED_PRESET_THEME_ID, state.id)
+        put(PREF_APPLIED_PRESET_THEME_NAME, state.name)
+        put(PREF_APPLIED_PRESET_THEME_COLORS, state.colors)
+        put(PREF_APPLIED_PRESET_THEME_IMAGE, state.image)
+        editor.apply()
+    }
+
     fun getAppliedPresetThemeId(context: Context): String? =
         DeviceProtectedUtils.getSharedPreferences(context).getString(PREF_APPLIED_PRESET_THEME_ID, null)
 

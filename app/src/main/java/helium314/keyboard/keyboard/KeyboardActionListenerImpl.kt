@@ -107,6 +107,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
         when (primaryCode) {
             KeyCode.AI_ASSISTANT -> {
+                if (helium314.keyboard.latin.utils.customization.LatinImeBridge.isCurrentFieldSensitive()) {
+                    android.widget.Toast.makeText(latinIME, "Gizlilik için parola veya PIN alanında Yapay Zekâ kapalıdır.", android.widget.Toast.LENGTH_SHORT).show()
+                    return
+                }
                 latinIME.startActivity(android.content.Intent(latinIME, helium314.keyboard.latin.ai.AiAssistantActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             }

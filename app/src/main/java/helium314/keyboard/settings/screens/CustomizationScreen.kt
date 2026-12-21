@@ -4,29 +4,38 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -34,21 +43,28 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.ai.AiAssistantClient
+import helium314.keyboard.latin.ai.AiRequestHistory
 import helium314.keyboard.latin.ai.MacroPaletteActivity
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.customization.AiConfigAgent
+import helium314.keyboard.latin.utils.customization.AppliedThemeSnapshot
 import helium314.keyboard.latin.utils.customization.AnimatedBackgroundType
 import helium314.keyboard.latin.utils.customization.CustomizationManager
 import helium314.keyboard.latin.utils.customization.GestureAction
 import helium314.keyboard.latin.utils.customization.KeyAnimationStyle
 import helium314.keyboard.latin.utils.customization.PerAppProfile
+import helium314.keyboard.latin.utils.customization.PresetTheme
+import helium314.keyboard.latin.utils.customization.PresetThemeRepository
 import helium314.keyboard.latin.utils.customization.SecureKeyStore
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsDestination
 import helium314.keyboard.settings.preferences.SwitchPreference
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun CustomizationScreen(
@@ -496,11 +512,49 @@ private fun SubHeader(title: String) {
 private fun AiThemeCreatorBox(ctx: android.content.Context, buttonText: String) {
     val scope = rememberCoroutineScope()
     var prompt by rememberSaveable { mutableStateOf("") }
+    var importText by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var coolingDown by remember { mutableStateOf(false) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var pendingPlan by remember { mutableStateOf<AiConfigAgent.ThemePlan?>(null) }
+    var currentTheme by remember { mutableStateOf<PresetTheme?>(null) }
+    var undoSnapshot by remember { mutableStateOf<AppliedThemeSnapshot?>(null) }
+    var undoThemeId by remember { mutableStateOf<String?>(null) }
+    var undoSettingsPlan by remember { mutableStateOf<AiConfigAgent.SettingsPlan?>(null) }
     var status by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
+    LaunchedEffect(undoSnapshot) {
+        if (undoSnapshot != null) {
+            delay(8_000)
+            undoSnapshot = null
+            undoThemeId = null
+        }
+    }
+
+    fun generate(input: String) {
+        if (busy || coolingDown || input.isBlank()) return
+        activeJob = scope.launch {
+            busy = true
+            isError = false
+            status = "Önizleme hazırlanıyor…"
+            try {
+                pendingPlan = AiConfigAgent.prepareTheme(ctx, input, currentTheme)
+            } catch (cancel: CancellationException) {
+                status = "İstek iptal edildi."
+            } catch (error: Exception) {
+                isError = true
+                status = error.message ?: "Tema önizlemesi hazırlanamadı."
+            } finally {
+                busy = false
+                activeJob = null
+                coolingDown = true
+                scope.launch { delay(2_000); coolingDown = false }
+            }
+        }
+    }
+
     Text(
-        "İstediğiniz temayı doğal dille anlatın; yapay zeka renk paletini oluşturup özel tema olarak kaydeder ve klavyeye uygular.",
+        "İsteğinizi yazın. Tema önce önizlenir; onayınız olmadan kaydedilip uygulanmaz. Sonraki kısa komutlarla mevcut temayı ince ayarlayabilirsiniz.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -515,30 +569,113 @@ private fun AiThemeCreatorBox(ctx: android.content.Context, buttonText: String) 
     Spacer(Modifier.height(6.dp))
     Button(
         onClick = {
-            if (busy) return@Button
-            scope.launch {
-                busy = true
-                isError = false
-                status = "Tema oluşturuluyor…"
-                runCatching { AiConfigAgent.generateAndApplyTheme(ctx, prompt) }
-                    .onSuccess { theme ->
-                        status = "\"${theme.name}\" teması oluşturuldu, kaydedildi ve uygulandı." +
-                            if (theme.description.contains("yedek renkler")) "\n${theme.description}" else ""
-                        prompt = ""
-                        Toast.makeText(ctx, status, Toast.LENGTH_SHORT).show()
-                    }
-                    .onFailure { err ->
-                        isError = true
-                        status = "Tema oluşturulamadı: ${err.message ?: err.javaClass.simpleName}"
-                        Toast.makeText(ctx, status, Toast.LENGTH_LONG).show()
-                    }
-                busy = false
-            }
+            generate(prompt)
         },
-        enabled = !busy && prompt.isNotBlank(),
+        enabled = !busy && !coolingDown && prompt.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (busy) "Oluşturuluyor…" else buttonText)
+        Text(if (busy) "Önizleme hazırlanıyor…" else if (coolingDown) "Kısa süre bekleyin…" else buttonText)
+    }
+    if (busy) OutlinedButton(onClick = { activeJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("İsteği İptal Et") }
+    undoSnapshot?.let { snapshot ->
+        OutlinedButton(onClick = {
+            scope.launch {
+                PresetThemeRepository.restoreAppliedTheme(ctx, snapshot)
+                undoThemeId?.let { PresetThemeRepository.deleteCustomTheme(ctx, it) }
+                undoSettingsPlan?.let { AiConfigAgent.undoSettingsPlan(ctx, it) }
+                currentTheme = null
+                undoSnapshot = null
+                undoThemeId = null
+                undoSettingsPlan = null
+                status = "Tema ve önceki görünüm geri yüklendi."
+            }
+        }, modifier = Modifier.fillMaxWidth()) { Text("Geri Al") }
+    }
+    currentTheme?.let { theme ->
+        OutlinedButton(onClick = {
+            val link = PresetThemeRepository.buildThemeLink(theme)
+            val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+            ctx.startActivity(Intent.createChooser(share, "Temayı paylaş"))
+        }, modifier = Modifier.fillMaxWidth()) { Text("Son temayı JSON bağlantısı olarak paylaş") }
+    }
+    OutlinedTextField(
+        value = importText,
+        onValueChange = { importText = it },
+        label = { Text("Tema JSON'u veya openboard:// bağlantısı") },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 1,
+        enabled = !busy,
+    )
+    OutlinedButton(
+        onClick = {
+            if (busy || importText.isBlank()) return@OutlinedButton
+            activeJob = scope.launch {
+                busy = true
+                try {
+                    val imported = PresetThemeRepository.importThemeFromPayload(importText)
+                    pendingPlan = AiConfigAgent.ThemePlan(imported, "İçe aktarılan tema; uygulamadan önce önizleyin.")
+                } catch (error: Exception) {
+                    isError = true
+                    status = error.message ?: "Tema içe aktarılamadı."
+                } finally {
+                    busy = false
+                    activeJob = null
+                }
+            }
+        },
+        enabled = !busy && importText.isNotBlank(),
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Tema bağlantısını/JSON'u içe aktar") }
+
+    pendingPlan?.let { plan ->
+        val theme = plan.theme
+        AlertDialog(
+            onDismissRequest = { pendingPlan = null },
+            title = { Text("Uygulanacak Değişiklikler") },
+            text = {
+                Column {
+                    Text(theme.name, style = MaterialTheme.typography.titleMedium)
+                    plan.notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        listOf("background", "keys", "text", "accent").forEach { key ->
+                            val value = theme.colors[key] ?: "#777777"
+                            Box(
+                                Modifier.weight(1f).height(42.dp).background(
+                                    runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrDefault(Color.Gray),
+                                    RoundedCornerShape(8.dp)
+                                )
+                            )
+                        }
+                    }
+                    listOf("background", "keys", "text", "accent").forEach { key ->
+                        theme.colors[key]?.let { Text("$key: $it", style = MaterialTheme.typography.bodySmall) }
+                    }
+                    plan.settingsPlan?.changes?.forEach { change ->
+                        Text("${change.label}: ${change.oldValue} → ${change.newValue}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val snapshot = PresetThemeRepository.captureAppliedTheme(ctx)
+                        PresetThemeRepository.saveCustomTheme(ctx, theme)
+                        PresetThemeRepository.applyTheme(ctx, theme)
+                        plan.settingsPlan?.let { AiConfigAgent.applySettingsPlan(ctx, it) }
+                        undoSnapshot = snapshot
+                        undoThemeId = theme.id
+                        undoSettingsPlan = plan.settingsPlan
+                        currentTheme = theme
+                        pendingPlan = null
+                        importText = ""
+                        prompt = ""
+                        status = "Tema uygulandı. 8 saniye içinde geri alabilirsiniz."
+                        Toast.makeText(ctx, status, Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Onayla ve Uygula") }
+            },
+            dismissButton = { TextButton(onClick = { pendingPlan = null }) { Text("Vazgeç") } },
+        )
     }
     if (status.isNotBlank()) {
         Text(
@@ -555,8 +692,18 @@ private fun NaturalLanguageConfigBox(ctx: android.content.Context) {
     val scope = rememberCoroutineScope()
     var instruction by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var coolingDown by remember { mutableStateOf(false) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var pendingPlan by remember { mutableStateOf<AiConfigAgent.SettingsPlan?>(null) }
+    var undoPlan by remember { mutableStateOf<AiConfigAgent.SettingsPlan?>(null) }
     var status by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
+    LaunchedEffect(undoPlan) {
+        if (undoPlan != null) {
+            delay(8_000)
+            undoPlan = null
+        }
+    }
     Text(
         "Örn. \"animasyonları aç, neon efekt, tuş şekli kapsül, klavye yüksekliği 120, mor tema\" gibi doğal dilde yazın; ilgili ayarlar otomatik uygulanır.",
         style = MaterialTheme.typography.bodySmall,
@@ -573,27 +720,65 @@ private fun NaturalLanguageConfigBox(ctx: android.content.Context) {
     Spacer(Modifier.height(6.dp))
     Button(
         onClick = {
-            if (busy) return@Button
-            scope.launch {
+            if (busy || coolingDown) return@Button
+            activeJob = scope.launch {
                 busy = true
                 isError = false
-                status = "Uygulanıyor…"
-                runCatching { AiConfigAgent.applyNaturalLanguage(ctx, instruction) }
-                    .onSuccess { summary ->
-                        status = "Uygulanan değişiklikler:\n$summary"
-                        instruction = ""
-                    }
-                    .onFailure { err ->
-                        isError = true
-                        status = err.message ?: "Ayarlar uygulanamadı."
-                    }
-                busy = false
+                status = "Önizleme hazırlanıyor…"
+                try {
+                    pendingPlan = AiConfigAgent.prepareNaturalLanguage(ctx, instruction)
+                    status = "Değişiklikleri inceleyip onaylayın."
+                } catch (cancel: CancellationException) {
+                    status = "İstek iptal edildi."
+                } catch (err: Exception) {
+                    isError = true
+                    status = err.message ?: "Önizleme hazırlanamadı."
+                } finally {
+                    busy = false
+                    activeJob = null
+                    coolingDown = true
+                    scope.launch { delay(2_000); coolingDown = false }
+                }
             }
         },
-        enabled = !busy && instruction.isNotBlank(),
+        enabled = !busy && !coolingDown && instruction.isNotBlank(),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (busy) "Uygulanıyor…" else "Yapay Zeka ile Özelleştir ve Uygula")
+        Text(if (busy) "Önizleme hazırlanıyor…" else if (coolingDown) "Kısa süre bekleyin…" else "Yapay Zeka ile Özelleştir")
+    }
+    if (busy) OutlinedButton(onClick = { activeJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("İsteği İptal Et") }
+    undoPlan?.let { plan ->
+        OutlinedButton(onClick = {
+            AiConfigAgent.undoSettingsPlan(ctx, plan)
+            undoPlan = null
+            status = "Ayarlar önceki hâline döndürüldü."
+        }, modifier = Modifier.fillMaxWidth()) { Text("Geri Al") }
+    }
+    pendingPlan?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { pendingPlan = null },
+            title = { Text("Uygulanacak Değişiklikler") },
+            text = {
+                Column {
+                    plan.notice?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (plan.changes.isEmpty()) Text("Değişiklik bulunamadı.")
+                    plan.changes.forEach { change ->
+                        Text("${change.label}: ${change.oldValue} → ${change.newValue}")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    AiConfigAgent.applySettingsPlan(ctx, plan)
+                    undoPlan = plan
+                    pendingPlan = null
+                    instruction = ""
+                    status = "Ayarlar uygulandı. 8 saniye içinde geri alabilirsiniz."
+                    isError = false
+                }) { Text("Onayla ve Uygula") }
+            },
+            dismissButton = { TextButton(onClick = { pendingPlan = null }) { Text("Vazgeç") } },
+        )
     }
     if (status.isNotBlank()) {
         Text(
@@ -802,8 +987,21 @@ private fun AiSettingsEditor() {
     var temp by rememberSaveable { mutableStateOf(prefs.getFloat(Settings.PREF_AI_TEMPERATURE, Defaults.PREF_AI_TEMPERATURE).toString()) }
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
+    var testCoolingDown by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf("") }
     var testFailed by remember { mutableStateOf(false) }
+    var testJob by remember { mutableStateOf<Job?>(null) }
+    var settingsImport by rememberSaveable { mutableStateOf("") }
+    var settingsPlan by remember { mutableStateOf<AiConfigAgent.SettingsPlan?>(null) }
+    var settingsUndo by remember { mutableStateOf<AiConfigAgent.SettingsPlan?>(null) }
+    var historyRefresh by remember { mutableIntStateOf(0) }
+    val history = remember(ctx, historyRefresh) { AiRequestHistory.read(ctx) }
+    LaunchedEffect(settingsUndo) {
+        if (settingsUndo != null) {
+            delay(8_000)
+            settingsUndo = null
+        }
+    }
     OutlinedTextField(value = apiUrl, onValueChange = { apiUrl = it }, label = { Text("OpenAI uyumlu API adresi (HTTPS)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
     OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API anahtarı (güvenli depoda saklanır)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
     OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model adı") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -848,34 +1046,106 @@ private fun AiSettingsEditor() {
             testing = true
             testStatus = "Bağlantı sınanıyor…"
             testFailed = false
-            scope.launch {
-                val result = AiAssistantClient.testConnection(
-                    AiAssistantClient.ConnectionConfig(
-                        apiUrl = apiUrl,
-                        model = model,
-                        apiKey = apiKey,
+            testJob = scope.launch {
+                try {
+                    val result = AiAssistantClient.testConnection(
+                        ctx,
+                        AiAssistantClient.ConnectionConfig(apiUrl = apiUrl, model = model, apiKey = apiKey),
                     )
-                )
-                testing = false
-                if (result.ok) {
-                    val summary = result.text.replace(Regex("[\\r\\n]+"), " ").take(80)
-                    testStatus = "Bağlantı başarılı (HTTP ${result.httpCode ?: "?"}): $summary"
-                    testFailed = false
-                } else {
-                    testStatus = result.error ?: "Bağlantı sınanamadı."
-                    testFailed = true
+                    val jsonStatus = when (result.responseFormatSupported) {
+                        true -> "JSON modu destekleniyor"
+                        false -> "JSON modu desteklenmiyor; yedek istek kullanıldı"
+                        null -> "JSON modu durumu belirlenemedi"
+                    }
+                    val modelStatus = if (result.ok) "model yanıt verdi" else "model yanıt vermedi"
+                    val status = "HTTP ${result.httpCode ?: "—"} • $modelStatus • $jsonStatus • ${result.elapsedMs ?: 0} ms • yaklaşık ${result.estimatedTokens} belirteç"
+                    testStatus = if (result.ok) "$status\nMaliyet, sağlayıcı/model tarifesine bağlıdır." else "$status\n${result.error.orEmpty()}"
+                    testFailed = !result.ok
+                    historyRefresh++
+                } catch (cancel: CancellationException) {
+                    testStatus = "Bağlantı testi iptal edildi."
+                } finally {
+                    testing = false
+                    testJob = null
+                    testCoolingDown = true
+                    scope.launch { delay(2_000); testCoolingDown = false }
                 }
             }
         },
-        enabled = !testing,
+        enabled = !testing && !testCoolingDown,
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-    ) { Text(if (testing) "Bağlantı sınanıyor…" else "AI Bağlantısını Test Et") }
+    ) { Text(if (testing) "Bağlantı sınanıyor…" else if (testCoolingDown) "Kısa süre bekleyin…" else "AI Bağlantısını Test Et") }
+    if (testing) OutlinedButton(onClick = { testJob?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Testi İptal Et") }
     if (testStatus.isNotBlank()) {
         Text(
             testStatus,
             style = MaterialTheme.typography.bodySmall,
             color = if (testFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        OutlinedButton(onClick = {
+            val json = AiConfigAgent.exportSettingsJson(ctx)
+            val link = AiConfigAgent.buildSettingsLink(ctx)
+            val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "$json\n\n$link")
+            ctx.startActivity(Intent.createChooser(share, "AI ayarlarını paylaş"))
+        }, modifier = Modifier.weight(1f)) { Text("Ayarları JSON/link olarak paylaş") }
+        OutlinedButton(onClick = {
+            try {
+                settingsPlan = AiConfigAgent.prepareSettingsImport(ctx, settingsImport)
+            } catch (error: Exception) {
+                Toast.makeText(ctx, error.message ?: "Ayarlar içe aktarılamadı.", Toast.LENGTH_LONG).show()
+            }
+        }, enabled = settingsImport.isNotBlank(), modifier = Modifier.weight(1f)) { Text("JSON içe aktar") }
+    }
+    OutlinedTextField(
+        value = settingsImport,
+        onValueChange = { settingsImport = it },
+        label = { Text("Ayar JSON'u veya openboard://ai-settings/ bağlantısı") },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 2,
+    )
+    settingsUndo?.let { plan ->
+        OutlinedButton(onClick = {
+            AiConfigAgent.undoSettingsPlan(ctx, plan)
+            settingsUndo = null
+            Toast.makeText(ctx, "Ayarlar geri alındı.", Toast.LENGTH_SHORT).show()
+        }, modifier = Modifier.fillMaxWidth()) { Text("İçe aktarılan ayarları geri al") }
+    }
+    settingsPlan?.let { plan ->
+        AlertDialog(
+            onDismissRequest = { settingsPlan = null },
+            title = { Text("Uygulanacak Değişiklikler") },
+            text = { Column {
+                plan.notice?.let { Text(it) }
+                plan.changes.forEach { change -> Text("${change.label}: ${change.oldValue} → ${change.newValue}") }
+            } },
+            confirmButton = { TextButton(onClick = {
+                AiConfigAgent.applySettingsPlan(ctx, plan)
+                settingsUndo = plan
+                settingsPlan = null
+                settingsImport = ""
+                Toast.makeText(ctx, "Ayarlar içe aktarıldı.", Toast.LENGTH_SHORT).show()
+            }) { Text("Onayla ve Uygula") } },
+            dismissButton = { TextButton(onClick = { settingsPlan = null }) { Text("Vazgeç") } },
+        )
+    }
+    SubHeader("Son AI istekleri")
+    Text("Yaklaşık belirteç sayısı gösterilir; para maliyeti sağlayıcı ve model tarifesine bağlıdır. İstemler, yanıtlar ve API anahtarları saklanmaz.", style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { historyRefresh++ }, modifier = Modifier.fillMaxWidth()) { Text("Geçmişi Yenile (${history.size}/20)") }
+    OutlinedButton(onClick = {
+        AiRequestHistory.clear(ctx)
+        historyRefresh++
+    }, modifier = Modifier.fillMaxWidth()) { Text("Geçmişi Temizle") }
+    history.asReversed().forEach { item ->
+        val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(item.timestamp))
+        Text(
+            "$time · ${item.operation} · HTTP ${item.httpCode ?: "—"} · ${item.latencyMs} ms · ~${item.estimatedTokens} belirteç" +
+                (item.error?.let { "\n$it" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(vertical = 3.dp),
         )
     }
 }
