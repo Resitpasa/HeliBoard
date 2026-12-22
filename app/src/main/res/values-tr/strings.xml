@@ -670,7 +670,7 @@
     <string name="heatmap_undone">Düzen önerisi geri alındı.</string>
     <string name="heatmap_loading">Isı haritası verileri yükleniyor…</string>
     <string name="heatmap_stats_summary">Örnek: %1$d • Tuş: %2$d • Düzen v%3$d</string>
-    <string name="heatmap_preview_title">Merkez kaydırma önizlemesi (en fazla ±%10)</string>
+    <string name="heatmap_preview_title" formatted="false">Merkez kaydırma önizlemesi (en fazla ±%10)</string>
     <string name="heatmap_no_suggestions">Öneri üretmek için tuş başına en az 20 dokunma gerekir.</string>
     <string name="heatmap_wrong_neighbors_title">Sık yanlış basılan komşular</string>
     <string name="heatmap_privacy_paused">Gizlilik modu veya hassas alan etkinken veri toplama otomatik durur.</string>
@@ -694,4 +694,23 @@
     <string name="encrypted_backup_error">Yedekleme işlemi başarısız: %1$s</string>
     <string name="encrypted_backup_created_summary">Yedek kaydedildi (%1$d tema, %2$d kelime, %3$d makro).</string>
     <string name="encrypted_backup_restore_summary">Geri yükleme tamamlandı: %1$d tema, %2$d kelime, %3$d makro, %4$d ayar.</string>
+
+    <!-- Battery / Game mode -->
+    <string name="settings_screen_performance">Performans</string>
+    <string name="power_active_profile_title">Etkin profil</string>
+    <string name="power_profile_normal">Normal (kullanıcı ayarları)</string>
+    <string name="power_profile_battery">Pil modu (efektler geçici olarak kapalı)</string>
+    <string name="power_profile_game">Oyun modu (sadeleştirilmiş ve düşük gecikmeli)</string>
+    <string name="power_battery_mode_title">Pil modu</string>
+    <string name="power_battery_mode_summary">Blur, animasyon ve parçacıkları kapatır; RGB rengi sabitler; AI istekleri için onay ister.</string>
+    <string name="power_game_mode_title">Oyun modu</string>
+    <string name="power_game_mode_summary">Pil moduna ek olarak sadeleştirilmiş öneri çubuğu, minimum titreşim ve kısık ses uygular.</string>
+    <string name="performance_category_auto">Otomatik tetikleme</string>
+    <string name="power_auto_low_battery_title" formatted="false">Pil %20 altında otomatik pil modu</string>
+    <string name="power_auto_low_battery_summary" formatted="false">Pil seviyesi %20 altına indiğinde pil modunu geçici olarak etkinleştirir.</string>
+    <string name="power_auto_game_packages_title">Seçili uygulamalarda otomatik oyun modu</string>
+    <string name="power_auto_game_packages_summary">Listedeki uygulamalar açıkken oyun moduna geçer.</string>
+    <string name="power_game_packages_title">Oyun modu paket listesi</string>
+    <string name="power_game_packages_summary">Virgülle ayrılmış paket adları (ör. com.ornek.oyun).</string>
+    <string name="power_game_packages_hint">Virgül veya satır sonu ile ayrılmış paket adları</string>
 </resources>

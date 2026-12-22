@@ -1533,7 +1533,7 @@ New dictionary:
     <string name="heatmap_undone">Layout suggestion undone.</string>
     <string name="heatmap_loading">Loading heatmap data…</string>
     <string name="heatmap_stats_summary">Samples: %1$d • Keys: %2$d • Layout v%3$d</string>
-    <string name="heatmap_preview_title">Center shift preview (max ±10%)</string>
+    <string name="heatmap_preview_title" formatted="false">Center shift preview (max ±10%)</string>
     <string name="heatmap_no_suggestions">Collect at least 20 touches per key to generate shift suggestions.</string>
     <string name="heatmap_wrong_neighbors_title">Frequent neighbor misses</string>
     <string name="heatmap_privacy_paused">Collection is paused while incognito mode or a sensitive field is active.</string>
@@ -1557,4 +1557,23 @@ New dictionary:
     <string name="encrypted_backup_error">Backup operation failed: %1$s</string>
     <string name="encrypted_backup_created_summary">Backup saved (%1$d themes, %2$d words, %3$d macros).</string>
     <string name="encrypted_backup_restore_summary">Restore complete: %1$d themes, %2$d words, %3$d macros, %4$d settings.</string>
+
+    <!-- Battery / Game mode -->
+    <string name="settings_screen_performance">Performance</string>
+    <string name="power_active_profile_title">Active profile</string>
+    <string name="power_profile_normal">Normal (your settings)</string>
+    <string name="power_profile_battery">Battery mode (effects paused)</string>
+    <string name="power_profile_game">Game mode (minimal latency &amp; feedback)</string>
+    <string name="power_battery_mode_title">Battery mode</string>
+    <string name="power_battery_mode_summary">Turn off blur, animations, and particles, freeze RGB color, and require confirmation for AI requests.</string>
+    <string name="power_game_mode_title">Game mode</string>
+    <string name="power_game_mode_summary">Battery mode plus simplified suggestion strip, minimal haptics, and quieter key sounds.</string>
+    <string name="performance_category_auto">Automatic triggers</string>
+    <string name="power_auto_low_battery_title" formatted="false">Auto battery mode below 20%</string>
+    <string name="power_auto_low_battery_summary" formatted="false">Temporarily activate battery mode when battery drops under 20%.</string>
+    <string name="power_auto_game_packages_title">Auto game mode for apps</string>
+    <string name="power_auto_game_packages_summary">Switch to game mode while selected apps are active.</string>
+    <string name="power_game_packages_title">Game mode app packages</string>
+    <string name="power_game_packages_summary">Comma-separated package names (e.g. com.example.game).</string>
+    <string name="power_game_packages_hint">Package names separated by commas or newlines</string>
 </resources>

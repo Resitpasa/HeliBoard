@@ -252,6 +252,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
+        if (helium314.keyboard.latin.utils.power.EffectiveSettingsManager.isSimplifiedSuggestions(context)) {
+            for (i in 2 until suggestionsStrip.childCount) {
+                suggestionsStrip.getChildAt(i).visibility = View.GONE
+            }
+        }
         isExternalSuggestionVisible = false
         updateKeys()
     }

@@ -111,7 +111,7 @@ class KeyboardAnimationController(private val view: KeyboardView) {
 
     private fun ensureAnimator() {
         refreshConfig()
-        val shouldRun = config.backgroundEnabled || config.keyRgbEnabled || keyEffects.isNotEmpty()
+        val shouldRun = config.backgroundEnabled || (config.keyRgbEnabled && !config.keyRgbStatic) || keyEffects.isNotEmpty()
         if (!shouldRun) {
             animator?.cancel()
             animator = null
@@ -135,7 +135,7 @@ class KeyboardAnimationController(private val view: KeyboardView) {
                         || config.backgroundType == AnimatedBackgroundType.STARS))
                     updateParticles()
                 pruneEffects()
-                if (!config.backgroundEnabled && !config.keyRgbEnabled && keyEffects.isEmpty()) {
+                if (!config.backgroundEnabled && (!config.keyRgbEnabled || config.keyRgbStatic) && keyEffects.isEmpty()) {
                     cancel()
                     animator = null
                     return@addUpdateListener
@@ -272,9 +272,9 @@ class KeyboardAnimationController(private val view: KeyboardView) {
             rgbWidth = w
             rgbHeight = h
         }
-        val speed = (config.keyRgbSpeed.coerceIn(0, 100) / 50f).coerceAtLeast(0.1f)
+        val speed = if (config.keyRgbStatic) 0f else (config.keyRgbSpeed.coerceIn(0, 100) / 50f).coerceAtLeast(0.1f)
         gradientMatrix.reset()
-        gradientMatrix.postTranslate(phase * w * 0.5f * speed, 0f)
+        gradientMatrix.postTranslate(if (config.keyRgbStatic) 0f else phase * w * 0.5f * speed, 0f)
         shader.setLocalMatrix(gradientMatrix)
         effectPaint.shader = shader
         effectPaint.style = Paint.Style.FILL

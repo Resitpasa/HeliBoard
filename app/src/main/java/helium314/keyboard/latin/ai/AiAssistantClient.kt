@@ -67,9 +67,17 @@ object AiAssistantClient {
         return isHttpsUrl(url) && key.isNotBlank() && model.isNotBlank()
     }
 
-    suspend fun run(context: Context, userPrompt: String, inputText: String): Result = withContext(Dispatchers.IO) {
+    suspend fun run(
+        context: Context,
+        userPrompt: String,
+        inputText: String,
+        userConfirmed: Boolean = false,
+    ): Result = withContext(Dispatchers.IO) {
         if (LatinImeBridge.isCurrentFieldSensitive()) {
             return@withContext Result(false, "", "Gizlilik için parola veya PIN alanında ağ isteği gönderilmedi.")
+        }
+        if (helium314.keyboard.latin.utils.power.EffectiveSettingsManager.shouldRequireAiConfirmation(context) && !userConfirmed) {
+            return@withContext Result(false, "", "Pil/Oyun modu etkin olduğu için AI isteği kullanıcı onayı bekliyor.")
         }
         val prefs = context.prefs()
         if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
@@ -104,7 +112,16 @@ object AiAssistantClient {
         result
     }
 
-    suspend fun requestJson(context: Context, systemPrompt: String, inputText: String, operation: String = "AI özelleştirme"): Result = withContext(Dispatchers.IO) {
+    suspend fun requestJson(
+        context: Context,
+        systemPrompt: String,
+        inputText: String,
+        operation: String = "AI özelleştirme",
+        userConfirmed: Boolean = false,
+    ): Result = withContext(Dispatchers.IO) {
+        if (helium314.keyboard.latin.utils.power.EffectiveSettingsManager.shouldRequireAiConfirmation(context) && !userConfirmed) {
+            return@withContext Result(false, "", "Pil/Oyun modu etkin olduğu için AI isteği kullanıcı onayı bekliyor.")
+        }
         val prefs = context.prefs()
         if (!prefs.getBoolean(Settings.PREF_AI_ENABLED, Defaults.PREF_AI_ENABLED)) {
             val disabled = Result(false, "", "Yapay Zekâ Asistanı kapalı. Yerel öneri hazırlandı.", estimatedTokens = estimateTokens(systemPrompt, inputText, ""))

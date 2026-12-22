@@ -145,6 +145,12 @@ object Defaults {
     const val PREF_DWELL_TOLERANCE_PX = 24
     // Heatmap (custom)
     const val PREF_HEATMAP_ENABLED = false
+    // Power / performance modes (custom)
+    const val PREF_BATTERY_MODE_ENABLED = false
+    const val PREF_GAME_MODE_ENABLED = false
+    const val PREF_POWER_AUTO_LOW_BATTERY = false
+    const val PREF_POWER_AUTO_GAME_PACKAGES_ENABLED = false
+    const val PREF_POWER_GAME_PACKAGES = ""
     const val PREF_USE_CONTACTS = false
     const val PREF_USE_APPS = false
     const val PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD = false

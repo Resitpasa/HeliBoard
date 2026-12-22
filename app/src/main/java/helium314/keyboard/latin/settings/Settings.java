@@ -150,6 +150,12 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_DWELL_TOLERANCE_PX = "dwell_tolerance_px";
     // Heatmap (custom)
     public static final String PREF_HEATMAP_ENABLED = "heatmap_enabled";
+    // Power / performance modes (custom)
+    public static final String PREF_BATTERY_MODE_ENABLED = "power_battery_mode_enabled";
+    public static final String PREF_GAME_MODE_ENABLED = "power_game_mode_enabled";
+    public static final String PREF_POWER_AUTO_LOW_BATTERY = "power_auto_low_battery";
+    public static final String PREF_POWER_AUTO_GAME_PACKAGES_ENABLED = "power_auto_game_packages_enabled";
+    public static final String PREF_POWER_GAME_PACKAGES = "power_game_packages";
     public static final String PREF_USE_CONTACTS = "use_contacts";
     public static final String PREF_USE_APPS = "use_apps";
     public static final String PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD = "long_press_symbols_for_numpad";

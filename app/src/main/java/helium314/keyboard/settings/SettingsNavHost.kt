@@ -34,6 +34,7 @@ import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.AccessibilityScreen
 import helium314.keyboard.settings.screens.BackupScreen
+import helium314.keyboard.settings.screens.PerformanceScreen
 import helium314.keyboard.settings.screens.CustomizationScreen
 import helium314.keyboard.settings.screens.PresetThemesScreen
 import helium314.keyboard.settings.screens.ComplaintScreen
@@ -88,6 +89,7 @@ fun SettingsNavHost(
                 onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
                 onClickAccessibility = { navController.navigate(SettingsDestination.Accessibility) },
                 onClickBackup = { navController.navigate(SettingsDestination.Backup) },
+                onClickPerformance = { navController.navigate(SettingsDestination.Performance) },
                 onClickBack = ::goBack,
             )
         }
@@ -155,6 +157,9 @@ fun SettingsNavHost(
         composable(SettingsDestination.Backup) {
             BackupScreen(onClickBack = ::goBack)
         }
+        composable(SettingsDestination.Performance) {
+            PerformanceScreen(onClickBack = ::goBack)
+        }
         composable(SettingsDestination.Layouts) {
             SecondaryLayoutScreen(onClickBack = ::goBack)
         }
@@ -197,6 +202,7 @@ object SettingsDestination {
     const val Dictionaries = "dictionaries"
     const val Accessibility = "accessibility"
     const val Backup = "backup"
+    const val Performance = "performance"
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)
