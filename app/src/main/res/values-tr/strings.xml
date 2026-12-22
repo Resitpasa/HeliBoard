@@ -674,4 +674,24 @@
     <string name="heatmap_no_suggestions">Öneri üretmek için tuş başına en az 20 dokunma gerekir.</string>
     <string name="heatmap_wrong_neighbors_title">Sık yanlış basılan komşular</string>
     <string name="heatmap_privacy_paused">Gizlilik modu veya hassas alan etkinken veri toplama otomatik durur.</string>
+
+    <!-- Encrypted SAF backup -->
+    <string name="settings_screen_backup">Yedekleme</string>
+    <string name="encrypted_backup_create_title">Şifreli yedek oluştur</string>
+    <string name="encrypted_backup_create_summary">Ayarları, temaları, sözlüğü ve makroları SAF ile şifreli .obbackup dosyası olarak kaydedin.</string>
+    <string name="encrypted_backup_restore_title">Yedekten geri yükle</string>
+    <string name="encrypted_backup_restore_summary">Bir .obbackup dosyasını Android Storage Access Framework ile açıp geri yükleyin.</string>
+    <string name="encrypted_backup_scope_note">API anahtarları ve SecureKeyStore içeriği yedeklere dahil edilmez.</string>
+    <string name="encrypted_backup_password_label">Parola</string>
+    <string name="encrypted_backup_password_confirm_label">Parolayı doğrula</string>
+    <string name="encrypted_backup_password_weak">Zayıf parola — en az 12 karakter, harf, rakam ve sembol kullanın.</string>
+    <string name="encrypted_backup_password_medium">Orta güçte parola — daha uzun veya sembollü parola önerilir.</string>
+    <string name="encrypted_backup_password_strong">Güçlü parola.</string>
+    <string name="encrypted_backup_password_mismatch">Parolalar eşleşmiyor.</string>
+    <string name="encrypted_backup_wrong_password">Yanlış parola veya bozuk yedek verisi. Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_unsupported_version">Desteklenmeyen yedek sürümü (%1$d). Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_corrupted">Seçilen dosya bozuk veya geçerli bir .obbackup dosyası değil. Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_error">Yedekleme işlemi başarısız: %1$s</string>
+    <string name="encrypted_backup_created_summary">Yedek kaydedildi (%1$d tema, %2$d kelime, %3$d makro).</string>
+    <string name="encrypted_backup_restore_summary">Geri yükleme tamamlandı: %1$d tema, %2$d kelime, %3$d makro, %4$d ayar.</string>
 </resources>

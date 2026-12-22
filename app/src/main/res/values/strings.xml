@@ -1537,4 +1537,24 @@ New dictionary:
     <string name="heatmap_no_suggestions">Collect at least 20 touches per key to generate shift suggestions.</string>
     <string name="heatmap_wrong_neighbors_title">Frequent neighbor misses</string>
     <string name="heatmap_privacy_paused">Collection is paused while incognito mode or a sensitive field is active.</string>
+
+    <!-- Encrypted SAF backup -->
+    <string name="settings_screen_backup">Backup</string>
+    <string name="encrypted_backup_create_title">Create encrypted backup</string>
+    <string name="encrypted_backup_create_summary">Save settings, themes, dictionary, and macros as an encrypted .obbackup file via SAF.</string>
+    <string name="encrypted_backup_restore_title">Restore from backup</string>
+    <string name="encrypted_backup_restore_summary">Open and decrypt a .obbackup file using Android Storage Access Framework.</string>
+    <string name="encrypted_backup_scope_note">API keys and SecureKeyStore secrets are never included in backups.</string>
+    <string name="encrypted_backup_password_label">Password</string>
+    <string name="encrypted_backup_password_confirm_label">Confirm password</string>
+    <string name="encrypted_backup_password_weak">Weak password — use at least 12 characters with mixed letters, digits, and symbols.</string>
+    <string name="encrypted_backup_password_medium">Medium password strength — adding symbols or length makes it stronger.</string>
+    <string name="encrypted_backup_password_strong">Strong password.</string>
+    <string name="encrypted_backup_password_mismatch">Passwords do not match.</string>
+    <string name="encrypted_backup_wrong_password">Incorrect password or corrupted backup data. Nothing was changed.</string>
+    <string name="encrypted_backup_unsupported_version">Unsupported backup format version (%1$d). Nothing was changed.</string>
+    <string name="encrypted_backup_corrupted">The selected file is corrupted or not a valid .obbackup file. Nothing was changed.</string>
+    <string name="encrypted_backup_error">Backup operation failed: %1$s</string>
+    <string name="encrypted_backup_created_summary">Backup saved (%1$d themes, %2$d words, %3$d macros).</string>
+    <string name="encrypted_backup_restore_summary">Restore complete: %1$d themes, %2$d words, %3$d macros, %4$d settings.</string>
 </resources>
