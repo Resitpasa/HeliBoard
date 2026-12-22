@@ -653,4 +653,25 @@
     <string name="dwell_tolerance_title">Hareket toleransı</string>
     <string name="dwell_suspended_by_system_accessibility_title">Sistem erişilebilirliği nedeniyle duraklatıldı</string>
     <string name="dwell_suspended_by_system_accessibility_summary">Dwell yazmayı kullanmak için TalkBack dokunarak keşfetme veya Switch Access'i kapatın.</string>
+
+    <!-- Touch heatmap -->
+    <string name="settings_category_heatmap">Isı haritası</string>
+    <string name="heatmap_enabled_title">Isı haritası</string>
+    <string name="heatmap_enabled_summary">Düzen iyileştirme önerisi için dokunma konumlarını yerelde toplar. Hiçbir veri gönderilmez.</string>
+    <string name="heatmap_manage_title">Düzeni iyileştir</string>
+    <string name="heatmap_manage_summary">Yerel dokunma verilerinden önerilen düzen ayarını önizleyin.</string>
+    <string name="heatmap_clear_title">Verileri temizle</string>
+    <string name="heatmap_clear_summary">Toplanan tüm ısı haritası verilerini siler.</string>
+    <string name="heatmap_apply_title">Uygula</string>
+    <string name="heatmap_undo_title">Geri al</string>
+    <string name="heatmap_no_data">Henüz ısı haritası verisi yok.</string>
+    <string name="heatmap_cleared">Isı haritası verileri temizlendi.</string>
+    <string name="heatmap_applied">Düzen önerisi uygulandı.</string>
+    <string name="heatmap_undone">Düzen önerisi geri alındı.</string>
+    <string name="heatmap_loading">Isı haritası verileri yükleniyor…</string>
+    <string name="heatmap_stats_summary">Örnek: %1$d • Tuş: %2$d • Düzen v%3$d</string>
+    <string name="heatmap_preview_title">Merkez kaydırma önizlemesi (en fazla ±%10)</string>
+    <string name="heatmap_no_suggestions">Öneri üretmek için tuş başına en az 20 dokunma gerekir.</string>
+    <string name="heatmap_wrong_neighbors_title">Sık yanlış basılan komşular</string>
+    <string name="heatmap_privacy_paused">Gizlilik modu veya hassas alan etkinken veri toplama otomatik durur.</string>
 </resources>

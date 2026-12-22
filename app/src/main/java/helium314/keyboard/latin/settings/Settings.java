@@ -148,6 +148,8 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_DWELL_TO_TYPE_ENABLED = "dwell_to_type_enabled";
     public static final String PREF_DWELL_DURATION_MS = "dwell_duration_ms";
     public static final String PREF_DWELL_TOLERANCE_PX = "dwell_tolerance_px";
+    // Heatmap (custom)
+    public static final String PREF_HEATMAP_ENABLED = "heatmap_enabled";
     public static final String PREF_USE_CONTACTS = "use_contacts";
     public static final String PREF_USE_APPS = "use_apps";
     public static final String PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD = "long_press_symbols_for_numpad";

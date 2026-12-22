@@ -87,5 +87,7 @@ object SettingsWithoutKey {
     const val BACKGROUND_IMAGE_LANDSCAPE = "background_image_landscape"
     const val CUSTOM_FONT = "custom_font"
     const val CUSTOM_EMOJI_FONT = "custom_emoji_font"
+    const val HEATMAP_MANAGE = "heatmap_manage"
+    const val HEATMAP_CLEAR = "heatmap_clear"
     const val ACCESSIBILITY = "accessibility"
 }

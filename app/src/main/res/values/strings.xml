@@ -1516,4 +1516,25 @@ New dictionary:
     <string name="dwell_tolerance_title">Movement tolerance</string>
     <string name="dwell_suspended_by_system_accessibility_title">Paused by system accessibility</string>
     <string name="dwell_suspended_by_system_accessibility_summary">Turn off TalkBack touch exploration or Switch Access to use dwell typing.</string>
+
+    <!-- Touch heatmap -->
+    <string name="settings_category_heatmap">Heatmap</string>
+    <string name="heatmap_enabled_title">Touch heatmap</string>
+    <string name="heatmap_enabled_summary">Collect touch positions locally to suggest layout improvements. Nothing is sent.</string>
+    <string name="heatmap_manage_title">Improve layout</string>
+    <string name="heatmap_manage_summary">Preview a suggested layout adjustment from local touch data.</string>
+    <string name="heatmap_clear_title">Clear heatmap data</string>
+    <string name="heatmap_clear_summary">Delete all collected touch heatmap data.</string>
+    <string name="heatmap_apply_title">Apply suggestion</string>
+    <string name="heatmap_undo_title">Undo</string>
+    <string name="heatmap_no_data">No heatmap data yet.</string>
+    <string name="heatmap_cleared">Heatmap data cleared.</string>
+    <string name="heatmap_applied">Layout suggestion applied.</string>
+    <string name="heatmap_undone">Layout suggestion undone.</string>
+    <string name="heatmap_loading">Loading heatmap data…</string>
+    <string name="heatmap_stats_summary">Samples: %1$d • Keys: %2$d • Layout v%3$d</string>
+    <string name="heatmap_preview_title">Center shift preview (max ±10%)</string>
+    <string name="heatmap_no_suggestions">Collect at least 20 touches per key to generate shift suggestions.</string>
+    <string name="heatmap_wrong_neighbors_title">Frequent neighbor misses</string>
+    <string name="heatmap_privacy_paused">Collection is paused while incognito mode or a sensitive field is active.</string>
 </resources>

@@ -31,6 +31,7 @@ import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.RecapitalizeMode
 import helium314.keyboard.latin.utils.SubtypeSettings
+import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.customization.GestureAction
 import kotlin.math.abs
@@ -105,6 +106,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        maybeRecordHeatmap(primaryCode, x, y, isKeyRepeat)
         when (primaryCode) {
             KeyCode.AI_ASSISTANT -> {
                 if (helium314.keyboard.latin.utils.customization.LatinImeBridge.isCurrentFieldSensitive()) {
@@ -553,5 +555,36 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         }
 
         private fun Int.isMetaLock() = this == KeyCode.CTRL_LOCK || this == KeyCode.ALT_LOCK || this == KeyCode.FN_LOCK || this == KeyCode.META_LOCK
+    }
+
+    private fun maybeRecordHeatmap(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        if (isKeyRepeat) return
+        if (x == Constants.NOT_A_COORDINATE || y == Constants.NOT_A_COORDINATE) return
+        val ctx = latinIME
+        if (!helium314.keyboard.latin.utils.heatmap.TouchHeatmapStore.isEnabled(ctx)) return
+        if (helium314.keyboard.latin.utils.heatmap.TouchHeatmapStore.isPrivacyPaused(ctx)) return
+        val view = keyboardSwitcher.mainKeyboardView ?: return
+        val w = view.width
+        val h = view.height
+        if (w <= 0 || h <= 0) return
+        val intended = when {
+            primaryCode in 32..126 -> primaryCode.toChar().toString()
+            else -> primaryCode.toString()
+        }
+        val nearestKey = runCatching { keyboardSwitcher.keyboard?.getNearestKeys(x, y)?.firstOrNull() }.getOrNull()
+        val actualKey = nearestKey?.let { key ->
+            key.label?.toString() ?: key.code.takeIf { it in 32..126 }?.toChar()?.toString()
+        }
+        val keyCenterNorm = nearestKey?.let { key ->
+            helium314.keyboard.latin.utils.heatmap.TouchHeatmapLogic.normalize(
+                key.x + key.width / 2f,
+                key.y + key.height / 2f,
+                w,
+                h,
+            )
+        }
+        helium314.keyboard.latin.utils.heatmap.TouchHeatmapStore.recordTouchAsync(
+            ctx, intended, x.toFloat(), y.toFloat(), w, h, actualKey, keyCenterNorm
+        )
     }
 }
