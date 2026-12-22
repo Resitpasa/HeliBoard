@@ -24,6 +24,7 @@ import helium314.keyboard.latin.settings.SettingsValues;
  * complexity of settings and the like.
  */
 public final class AudioAndHapticFeedbackManager {
+    private Context mContext;
     private AudioManager mAudioManager;
     private Vibrator mVibrator;
 
@@ -47,6 +48,7 @@ public final class AudioAndHapticFeedbackManager {
     }
 
     private void initInternal(final Context context) {
+        mContext = context.getApplicationContext();
         mAudioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
         mVibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
     }
@@ -95,7 +97,11 @@ public final class AudioAndHapticFeedbackManager {
             case Constants.CODE_SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR;
             default -> AudioManager.FX_KEYPRESS_STANDARD;
         };
-        mAudioManager.playSoundEffect(sound, mSettingsValues.mKeypressSoundVolume);
+        final float soundVolume = mContext != null
+                ? helium314.keyboard.latin.utils.power.EffectiveSettingsManager.INSTANCE
+                        .effectiveSoundVolume(mContext, mSettingsValues.mKeypressSoundVolume)
+                : mSettingsValues.mKeypressSoundVolume;
+        mAudioManager.playSoundEffect(sound, soundVolume);
     }
 
     public void performHapticFeedback(final View viewToPerformHapticFeedbackOn, final HapticEvent hapticEvent) {
@@ -107,7 +113,11 @@ public final class AudioAndHapticFeedbackManager {
             return;
         }
         if (hapticEvent.allowCustomDuration && mSettingsValues.mKeypressVibrationDuration >= 0) {
-            vibrate(mSettingsValues.mKeypressVibrationDuration);
+            final int duration = mContext != null
+                    ? helium314.keyboard.latin.utils.power.EffectiveSettingsManager.INSTANCE
+                            .effectiveVibrationDuration(mContext, mSettingsValues.mKeypressVibrationDuration)
+                    : mSettingsValues.mKeypressVibrationDuration;
+            vibrate(duration);
             return;
         }
         // Go ahead with the system default

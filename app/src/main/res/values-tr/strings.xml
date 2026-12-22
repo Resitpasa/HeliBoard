@@ -644,4 +644,73 @@
     <string name="ai_key_missing">API anahtarı girilmedi.</string>
     <string name="ai_input_missing">İşlenecek metin yok.</string>
     <string name="ai_empty_response">API boş yanıt verdi.</string>
+
+    <!-- Accessibility / dwell-to-type -->
+    <string name="settings_screen_accessibility">Erişilebilirlik</string>
+    <string name="dwell_to_type_title">Dwell ile yazma</string>
+    <string name="dwell_to_type_summary">Tuşa basılı tutarak yazın. TalkBack veya Switch Access etkinken otomatik duraklar.</string>
+    <string name="dwell_duration_title">Basılı tutma süresi</string>
+    <string name="dwell_tolerance_title">Hareket toleransı</string>
+    <string name="dwell_suspended_by_system_accessibility_title">Sistem erişilebilirliği nedeniyle duraklatıldı</string>
+    <string name="dwell_suspended_by_system_accessibility_summary">Dwell yazmayı kullanmak için TalkBack dokunarak keşfetme veya Switch Access\'i kapatın.</string>
+
+    <!-- Touch heatmap -->
+    <string name="settings_category_heatmap">Isı haritası</string>
+    <string name="heatmap_enabled_title">Isı haritası</string>
+    <string name="heatmap_enabled_summary">Düzen iyileştirme önerisi için dokunma konumlarını yerelde toplar. Hiçbir veri gönderilmez.</string>
+    <string name="heatmap_manage_title">Düzeni iyileştir</string>
+    <string name="heatmap_manage_summary">Yerel dokunma verilerinden önerilen düzen ayarını önizleyin.</string>
+    <string name="heatmap_clear_title">Verileri temizle</string>
+    <string name="heatmap_clear_summary">Toplanan tüm ısı haritası verilerini siler.</string>
+    <string name="heatmap_apply_title">Uygula</string>
+    <string name="heatmap_undo_title">Geri al</string>
+    <string name="heatmap_no_data">Henüz ısı haritası verisi yok.</string>
+    <string name="heatmap_cleared">Isı haritası verileri temizlendi.</string>
+    <string name="heatmap_applied">Düzen önerisi uygulandı.</string>
+    <string name="heatmap_undone">Düzen önerisi geri alındı.</string>
+    <string name="heatmap_loading">Isı haritası verileri yükleniyor…</string>
+    <string name="heatmap_stats_summary">Örnek: %1$d • Tuş: %2$d • Düzen v%3$d</string>
+    <string name="heatmap_preview_title" formatted="false">Merkez kaydırma önizlemesi (en fazla ±%10)</string>
+    <string name="heatmap_no_suggestions">Öneri üretmek için tuş başına en az 20 dokunma gerekir.</string>
+    <string name="heatmap_wrong_neighbors_title">Sık yanlış basılan komşular</string>
+    <string name="heatmap_privacy_paused">Gizlilik modu veya hassas alan etkinken veri toplama otomatik durur.</string>
+
+    <!-- Encrypted SAF backup -->
+    <string name="settings_screen_backup">Yedekleme</string>
+    <string name="encrypted_backup_create_title">Şifreli yedek oluştur</string>
+    <string name="encrypted_backup_create_summary">Ayarları, temaları, sözlüğü ve makroları SAF ile şifreli .obbackup dosyası olarak kaydedin.</string>
+    <string name="encrypted_backup_restore_title">Yedekten geri yükle</string>
+    <string name="encrypted_backup_restore_summary">Bir .obbackup dosyasını Android Storage Access Framework ile açıp geri yükleyin.</string>
+    <string name="encrypted_backup_scope_note">API anahtarları ve SecureKeyStore içeriği yedeklere dahil edilmez.</string>
+    <string name="encrypted_backup_password_label">Parola</string>
+    <string name="encrypted_backup_password_confirm_label">Parolayı doğrula</string>
+    <string name="encrypted_backup_password_weak">Zayıf parola — en az 12 karakter, harf, rakam ve sembol kullanın.</string>
+    <string name="encrypted_backup_password_medium">Orta güçte parola — daha uzun veya sembollü parola önerilir.</string>
+    <string name="encrypted_backup_password_strong">Güçlü parola.</string>
+    <string name="encrypted_backup_password_mismatch">Parolalar eşleşmiyor.</string>
+    <string name="encrypted_backup_wrong_password">Yanlış parola veya bozuk yedek verisi. Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_unsupported_version">Desteklenmeyen yedek sürümü (%1$d). Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_corrupted">Seçilen dosya bozuk veya geçerli bir .obbackup dosyası değil. Hiçbir ayar değiştirilmedi.</string>
+    <string name="encrypted_backup_error">Yedekleme işlemi başarısız: %1$s</string>
+    <string name="encrypted_backup_created_summary">Yedek kaydedildi (%1$d tema, %2$d kelime, %3$d makro).</string>
+    <string name="encrypted_backup_restore_result_summary">Geri yükleme tamamlandı: %1$d tema, %2$d kelime, %3$d makro, %4$d ayar.</string>
+
+    <!-- Battery / Game mode -->
+    <string name="settings_screen_performance">Performans</string>
+    <string name="power_active_profile_title">Etkin profil</string>
+    <string name="power_profile_normal">Normal (kullanıcı ayarları)</string>
+    <string name="power_profile_battery">Pil modu (efektler geçici olarak kapalı)</string>
+    <string name="power_profile_game">Oyun modu (sadeleştirilmiş ve düşük gecikmeli)</string>
+    <string name="power_battery_mode_title">Pil modu</string>
+    <string name="power_battery_mode_summary">Blur, animasyon ve parçacıkları kapatır; RGB rengi sabitler; AI istekleri için onay ister.</string>
+    <string name="power_game_mode_title">Oyun modu</string>
+    <string name="power_game_mode_summary">Pil moduna ek olarak sadeleştirilmiş öneri çubuğu, minimum titreşim ve kısık ses uygular.</string>
+    <string name="performance_category_auto">Otomatik tetikleme</string>
+    <string name="power_auto_low_battery_title" formatted="false">Pil %20 altında otomatik pil modu</string>
+    <string name="power_auto_low_battery_summary" formatted="false">Pil seviyesi %20 altına indiğinde pil modunu geçici olarak etkinleştirir.</string>
+    <string name="power_auto_game_packages_title">Seçili uygulamalarda otomatik oyun modu</string>
+    <string name="power_auto_game_packages_summary">Listedeki uygulamalar açıkken oyun moduna geçer.</string>
+    <string name="power_game_packages_title">Oyun modu paket listesi</string>
+    <string name="power_game_packages_summary">Virgülle ayrılmış paket adları (ör. com.ornek.oyun).</string>
+    <string name="power_game_packages_hint">Virgül veya satır sonu ile ayrılmış paket adları</string>
 </resources>

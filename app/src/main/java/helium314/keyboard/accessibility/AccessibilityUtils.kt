@@ -59,6 +59,25 @@ class AccessibilityUtils private constructor() {
         get() = isAccessibilityEnabled && mAccessibilityManager.isTouchExplorationEnabled
 
     /**
+     * Dwell-to-type conflicts with system accessibility services that take over touch/scan input.
+     * Suspend dwell when TalkBack touch exploration or a Switch Access-like service is active.
+     */
+    fun shouldSuspendDwellForSystemAccessibility(): Boolean {
+        if (!isAccessibilityEnabled) return false
+        if (mAccessibilityManager.isTouchExplorationEnabled) return true
+        val enabled = try {
+            mAccessibilityManager.getEnabledAccessibilityServiceList(
+                android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK
+            )
+        } catch (_: Throwable) { return true }
+        return enabled.any { info ->
+            val id = info.id?.lowercase().orEmpty()
+            val pkg = info.resolveInfo?.serviceInfo?.packageName?.lowercase().orEmpty()
+            id.contains("switchaccess") || pkg.contains("switchaccess")
+        }
+    }
+
+    /**
      * Returns whether the device should obscure typed password characters.
      * Typically this means speaking "dot" in place of non-control characters.
      *

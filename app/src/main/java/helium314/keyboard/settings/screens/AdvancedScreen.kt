@@ -3,6 +3,7 @@ package helium314.keyboard.settings.screens
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.widget.Toast
 import android.os.Build
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import helium314.keyboard.settings.preferences.LoadGestureLibPreference
 import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.latin.utils.previewDark
 import androidx.core.content.edit
+import kotlinx.coroutines.launch
 import helium314.keyboard.keyboard.internal.keyboard_parser.LocaleKeyboardInfos
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
@@ -79,6 +81,10 @@ fun AdvancedSettingsScreen(
         Settings.PREF_ABC_AFTER_NUMPAD_SPACE,
         Settings.PREF_ABC_AFTER_EMOJI,
         Settings.PREF_ABC_AFTER_CLIP,
+        R.string.settings_category_heatmap,
+        Settings.PREF_HEATMAP_ENABLED,
+        if (prefs.getBoolean(Settings.PREF_HEATMAP_ENABLED, Defaults.PREF_HEATMAP_ENABLED)) SettingsWithoutKey.HEATMAP_MANAGE else null,
+        if (prefs.getBoolean(Settings.PREF_HEATMAP_ENABLED, Defaults.PREF_HEATMAP_ENABLED)) SettingsWithoutKey.HEATMAP_CLEAR else null,
         Settings.PREF_CUSTOM_CURRENCY_KEY,
         Settings.PREF_MORE_POPUP_KEYS,
         Settings.PREF_TIMESTAMP_FORMAT,
@@ -198,6 +204,26 @@ fun createAdvancedSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_ABC_AFTER_CLIP, R.string.switch_keyboard_after, R.string.after_clip) {
         SwitchPreference(it, Defaults.PREF_ABC_AFTER_EMOJI)
+    },
+    Setting(context, Settings.PREF_HEATMAP_ENABLED,
+        R.string.heatmap_enabled_title, R.string.heatmap_enabled_summary)
+    {
+        SwitchPreference(it, Defaults.PREF_HEATMAP_ENABLED)
+    },
+    Setting(context, SettingsWithoutKey.HEATMAP_MANAGE, R.string.heatmap_manage_title, R.string.heatmap_manage_summary) { setting ->
+        val ctx = LocalContext.current
+        var show by rememberSaveable { mutableStateOf(false) }
+        Preference(name = setting.title, description = setting.description, onClick = { show = true }) { NextScreenIcon() }
+        if (show) {
+            helium314.keyboard.settings.dialogs.HeatmapManageDialog(onDismissRequest = { show = false })
+        }
+    },
+    Setting(context, SettingsWithoutKey.HEATMAP_CLEAR, R.string.heatmap_clear_title, R.string.heatmap_clear_summary) { setting ->
+        val ctx = LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        Preference(name = setting.title, description = setting.description, onClick = {
+            scope.launch { helium314.keyboard.latin.utils.heatmap.TouchHeatmapStore.clear(ctx); android.widget.Toast.makeText(ctx, ctx.getString(R.string.heatmap_cleared), android.widget.Toast.LENGTH_SHORT).show() }
+        })
     },
     Setting(context, Settings.PREF_CUSTOM_CURRENCY_KEY, R.string.customize_currencies) { setting ->
         var showDialog by rememberSaveable { mutableStateOf(false) }

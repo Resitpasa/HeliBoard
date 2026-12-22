@@ -24,6 +24,7 @@ data class AnimationConfig(
     val backgroundUri: String = "",
     val keyRgbEnabled: Boolean = false,
     val keyRgbSpeed: Int = 50,
+    val keyRgbStatic: Boolean = false,
     val glassModeEnabled: Boolean = false,
     val glassBlur: Int = 20,
     val glassAlpha: Int = 45,
@@ -65,6 +66,11 @@ object CustomizationManager {
         Settings.PREF_KEYBOARD_TRANSPARENCY,
         Settings.PREF_BACKGROUND_DIM,
         Settings.PREF_BACKGROUND_BLUR,
+        Settings.PREF_BATTERY_MODE_ENABLED,
+        Settings.PREF_GAME_MODE_ENABLED,
+        Settings.PREF_POWER_AUTO_LOW_BATTERY,
+        Settings.PREF_POWER_AUTO_GAME_PACKAGES_ENABLED,
+        Settings.PREF_POWER_GAME_PACKAGES,
     )
 
     fun init(context: Context) {
@@ -290,26 +296,39 @@ object CustomizationManager {
         val backgroundType = string(Settings.PREF_ANIMATED_BACKGROUND_TYPE, Defaults.PREF_ANIMATED_BACKGROUND_TYPE, profile?.animatedBackgroundType)
         val backgroundUri = string(Settings.PREF_ANIMATED_BACKGROUND_URI, Defaults.PREF_ANIMATED_BACKGROUND_URI, profile?.animatedBackgroundUri)
         val keyStyle = string(Settings.PREF_KEY_PRESS_ANIMATION_STYLE, Defaults.PREF_KEY_PRESS_ANIMATION_STYLE, profile?.keyAnimationStyle)
-        val config = AnimationConfig(
+        val baseEffects = helium314.keyboard.latin.utils.power.BaseEffectSettings(
             backgroundEnabled = animationsEnabled && !lowPower
                 && bool(Settings.PREF_ANIMATED_BACKGROUND_ENABLED, Defaults.PREF_ANIMATED_BACKGROUND_ENABLED, profile?.animatedBackgroundEnabled)
                 && backgroundType != AnimatedBackgroundType.NONE,
-            keyEffectsEnabled = animationsEnabled && !lowPower && keyStyle != KeyAnimationStyle.NONE,
             backgroundType = backgroundType,
-            backgroundSpeed = int(Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED, profile?.animatedBackgroundSpeed),
-            backgroundIntensity = int(Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY, profile?.animatedBackgroundIntensity),
+            keyEffectsEnabled = animationsEnabled && !lowPower && keyStyle != KeyAnimationStyle.NONE,
             keyAnimationStyle = keyStyle,
-            keyIntensity = int(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY, profile?.keyAnimationIntensity),
-            keySpeed = int(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED, profile?.keyAnimationSpeed),
-            backgroundUri = backgroundUri,
             keyRgbEnabled = sp.getBoolean(Settings.PREF_KEY_RGB_ENABLED, Defaults.PREF_KEY_RGB_ENABLED),
             keyRgbSpeed = sp.getInt(Settings.PREF_KEY_RGB_SPEED, Defaults.PREF_KEY_RGB_SPEED),
             glassModeEnabled = sp.getBoolean(Settings.PREF_GLASS_MODE_ENABLED, Defaults.PREF_GLASS_MODE_ENABLED),
             glassBlur = sp.getInt(Settings.PREF_GLASS_BLUR, Defaults.PREF_GLASS_BLUR),
+            backgroundBlur = sp.getInt(Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR),
+        )
+        val effective = helium314.keyboard.latin.utils.power.EffectiveSettingsManager.applyOverrides(context, baseEffects)
+        val config = AnimationConfig(
+            backgroundEnabled = effective.backgroundEnabled,
+            keyEffectsEnabled = effective.keyEffectsEnabled,
+            backgroundType = effective.backgroundType,
+            backgroundSpeed = int(Settings.PREF_ANIMATED_BACKGROUND_SPEED, Defaults.PREF_ANIMATED_BACKGROUND_SPEED, profile?.animatedBackgroundSpeed),
+            backgroundIntensity = int(Settings.PREF_ANIMATED_BACKGROUND_INTENSITY, Defaults.PREF_ANIMATED_BACKGROUND_INTENSITY, profile?.animatedBackgroundIntensity),
+            keyAnimationStyle = effective.keyAnimationStyle,
+            keyIntensity = int(Settings.PREF_KEY_PRESS_ANIMATION_INTENSITY, Defaults.PREF_KEY_PRESS_ANIMATION_INTENSITY, profile?.keyAnimationIntensity),
+            keySpeed = int(Settings.PREF_KEY_PRESS_ANIMATION_SPEED, Defaults.PREF_KEY_PRESS_ANIMATION_SPEED, profile?.keyAnimationSpeed),
+            backgroundUri = backgroundUri,
+            keyRgbEnabled = effective.keyRgbEnabled,
+            keyRgbSpeed = effective.keyRgbSpeed,
+            keyRgbStatic = effective.keyRgbStatic,
+            glassModeEnabled = effective.glassModeEnabled,
+            glassBlur = effective.glassBlur,
             glassAlpha = sp.getInt(Settings.PREF_GLASS_ALPHA, Defaults.PREF_GLASS_ALPHA),
             keyboardTransparency = sp.getInt(Settings.PREF_KEYBOARD_TRANSPARENCY, Defaults.PREF_KEYBOARD_TRANSPARENCY),
             backgroundDim = sp.getInt(Settings.PREF_BACKGROUND_DIM, Defaults.PREF_BACKGROUND_DIM),
-            backgroundBlur = sp.getInt(Settings.PREF_BACKGROUND_BLUR, Defaults.PREF_BACKGROUND_BLUR),
+            backgroundBlur = effective.backgroundBlur,
         )
         animationConfigCache.set(config)
         return config

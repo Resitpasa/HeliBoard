@@ -29,6 +29,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
+import helium314.keyboard.accessibility.DwellController;
 import helium314.keyboard.accessibility.MainKeyboardAccessibilityDelegate;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.keyboard.internal.DrawingPreviewPlacerView;
@@ -119,6 +120,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     // More keys panel (used by both popup keys keyboard and more suggestions view)
     // TODO: Consider extending to support multiple popup keys panels
     private PopupKeysPanel mPopupKeysPanel;
+    private DwellController mDwellController;
 
     // Gesture floating preview text
     private final int mGestureFloatingPreviewTextLingerTimeout;
@@ -231,6 +233,20 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mAltCodeKeyWhileTypingFadeinAnimator = loadObjectAnimator(altCodeKeyWhileTypingFadeinAnimatorResId, this);
 
         mKeyboardActionListener = KeyboardActionListener.EMPTY_LISTENER;
+        mDwellController = new DwellController(this, key -> {
+            if (mKeyboardActionListener == null || key == null) {
+                return kotlin.Unit.INSTANCE;
+            }
+            final String outputText = key.getOutputText();
+            if (outputText != null) {
+                mKeyboardActionListener.onTextInput(outputText);
+            } else {
+                final int x = key.getX() + key.getWidth() / 2;
+                final int y = key.getY() + key.getHeight() / 2;
+                mKeyboardActionListener.onCodeInput(key.getCode(), x, y, false);
+            }
+            return kotlin.Unit.INSTANCE;
+        });
 
         mLanguageOnSpacebarHorizontalMargin = (int) getResources().getDimension(
                 R.dimen.config_language_on_spacebar_horizontal_margin);
@@ -598,6 +614,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (getKeyboard() == null) {
             return false;
         }
+        // Dwell-to-type: when enabled and not blocked by system accessibility, consume touch.
+        if (mDwellController != null && mDwellController.onTouchEvent(event, mKeyDetector)) {
+            return true;
+        }
         if (mNonDistinctMultitouchHelper != null) {
             if (event.getPointerCount() > 1 && mTimerHandler.isInKeyRepeat()) {
                 // Key repeating timer will be canceled if 2 or popup keys are in action.
@@ -728,6 +748,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mSlidingKeyInputDrawingPreview.dismissSlidingKeyInputPreview();
         PointerTracker.dismissAllPopupKeysPanels();
         PointerTracker.cancelAllPointerTrackers();
+        if (mDwellController != null) mDwellController.cancel();
     }
 
     public void closing() {
@@ -812,6 +833,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         invalidateKey(mSpaceKey);
     }
 
+
+    @Override
+    protected void onDraw(@NonNull final Canvas canvas) {
+        super.onDraw(canvas);
+        if (mDwellController != null) mDwellController.drawOverlay(canvas);
+    }
     @Override
     protected void onDrawKeyTopVisuals(@NonNull final Key key, @NonNull final Canvas canvas,
             @NonNull final Paint paint, @NonNull final KeyDrawParams params) {

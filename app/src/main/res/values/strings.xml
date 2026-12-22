@@ -84,6 +84,7 @@
     <string name="show_dpad_key">D-pad key</string>
     <!-- Units abbreviation for the duration (milliseconds) -->
     <string name="abbreviation_unit_milliseconds">%s ms</string>
+    <string name="abbreviation_unit_pixels">%s px</string>
     <!-- Units abbreviation for the duration (minutes) -->
     <string name="abbreviation_unit_minutes">%s min</string>
     <!-- The text that represents the current settings value is the system default -->
@@ -1506,4 +1507,73 @@ New dictionary:
     <string name="custom_theme_deleted">Tema silindi.</string>
     <string name="custom_section_title">Özel Özellikler</string>
     <string name="customization_screen_summary">Tema, animasyon, tuş düzeni, ses, hareket, profil ve yapay zeka ayarları</string>
+
+    <!-- Accessibility / dwell-to-type -->
+    <string name="settings_screen_accessibility">Accessibility</string>
+    <string name="dwell_to_type_title">Dwell to type</string>
+    <string name="dwell_to_type_summary">Type by holding a key still. Disabled while TalkBack or Switch Access is active.</string>
+    <string name="dwell_duration_title">Hold duration</string>
+    <string name="dwell_tolerance_title">Movement tolerance</string>
+    <string name="dwell_suspended_by_system_accessibility_title">Paused by system accessibility</string>
+    <string name="dwell_suspended_by_system_accessibility_summary">Turn off TalkBack touch exploration or Switch Access to use dwell typing.</string>
+
+    <!-- Touch heatmap -->
+    <string name="settings_category_heatmap">Heatmap</string>
+    <string name="heatmap_enabled_title">Touch heatmap</string>
+    <string name="heatmap_enabled_summary">Collect touch positions locally to suggest layout improvements. Nothing is sent.</string>
+    <string name="heatmap_manage_title">Improve layout</string>
+    <string name="heatmap_manage_summary">Preview a suggested layout adjustment from local touch data.</string>
+    <string name="heatmap_clear_title">Clear heatmap data</string>
+    <string name="heatmap_clear_summary">Delete all collected touch heatmap data.</string>
+    <string name="heatmap_apply_title">Apply suggestion</string>
+    <string name="heatmap_undo_title">Undo</string>
+    <string name="heatmap_no_data">No heatmap data yet.</string>
+    <string name="heatmap_cleared">Heatmap data cleared.</string>
+    <string name="heatmap_applied">Layout suggestion applied.</string>
+    <string name="heatmap_undone">Layout suggestion undone.</string>
+    <string name="heatmap_loading">Loading heatmap data…</string>
+    <string name="heatmap_stats_summary">Samples: %1$d • Keys: %2$d • Layout v%3$d</string>
+    <string name="heatmap_preview_title" formatted="false">Center shift preview (max ±10%)</string>
+    <string name="heatmap_no_suggestions">Collect at least 20 touches per key to generate shift suggestions.</string>
+    <string name="heatmap_wrong_neighbors_title">Frequent neighbor misses</string>
+    <string name="heatmap_privacy_paused">Collection is paused while incognito mode or a sensitive field is active.</string>
+
+    <!-- Encrypted SAF backup -->
+    <string name="settings_screen_backup">Backup</string>
+    <string name="encrypted_backup_create_title">Create encrypted backup</string>
+    <string name="encrypted_backup_create_summary">Save settings, themes, dictionary, and macros as an encrypted .obbackup file via SAF.</string>
+    <string name="encrypted_backup_restore_title">Restore from backup</string>
+    <string name="encrypted_backup_restore_summary">Open and decrypt a .obbackup file using Android Storage Access Framework.</string>
+    <string name="encrypted_backup_scope_note">API keys and SecureKeyStore secrets are never included in backups.</string>
+    <string name="encrypted_backup_password_label">Password</string>
+    <string name="encrypted_backup_password_confirm_label">Confirm password</string>
+    <string name="encrypted_backup_password_weak">Weak password — use at least 12 characters with mixed letters, digits, and symbols.</string>
+    <string name="encrypted_backup_password_medium">Medium password strength — adding symbols or length makes it stronger.</string>
+    <string name="encrypted_backup_password_strong">Strong password.</string>
+    <string name="encrypted_backup_password_mismatch">Passwords do not match.</string>
+    <string name="encrypted_backup_wrong_password">Incorrect password or corrupted backup data. Nothing was changed.</string>
+    <string name="encrypted_backup_unsupported_version">Unsupported backup format version (%1$d). Nothing was changed.</string>
+    <string name="encrypted_backup_corrupted">The selected file is corrupted or not a valid .obbackup file. Nothing was changed.</string>
+    <string name="encrypted_backup_error">Backup operation failed: %1$s</string>
+    <string name="encrypted_backup_created_summary">Backup saved (%1$d themes, %2$d words, %3$d macros).</string>
+    <string name="encrypted_backup_restore_result_summary">Restore complete: %1$d themes, %2$d words, %3$d macros, %4$d settings.</string>
+
+    <!-- Battery / Game mode -->
+    <string name="settings_screen_performance">Performance</string>
+    <string name="power_active_profile_title">Active profile</string>
+    <string name="power_profile_normal">Normal (your settings)</string>
+    <string name="power_profile_battery">Battery mode (effects paused)</string>
+    <string name="power_profile_game">Game mode (minimal latency &amp; feedback)</string>
+    <string name="power_battery_mode_title">Battery mode</string>
+    <string name="power_battery_mode_summary">Turn off blur, animations, and particles, freeze RGB color, and require confirmation for AI requests.</string>
+    <string name="power_game_mode_title">Game mode</string>
+    <string name="power_game_mode_summary">Battery mode plus simplified suggestion strip, minimal haptics, and quieter key sounds.</string>
+    <string name="performance_category_auto">Automatic triggers</string>
+    <string name="power_auto_low_battery_title" formatted="false">Auto battery mode below 20%</string>
+    <string name="power_auto_low_battery_summary" formatted="false">Temporarily activate battery mode when battery drops under 20%.</string>
+    <string name="power_auto_game_packages_title">Auto game mode for apps</string>
+    <string name="power_auto_game_packages_summary">Switch to game mode while selected apps are active.</string>
+    <string name="power_game_packages_title">Game mode app packages</string>
+    <string name="power_game_packages_summary">Comma-separated package names (e.g. com.example.game).</string>
+    <string name="power_game_packages_hint">Package names separated by commas or newlines</string>
 </resources>
