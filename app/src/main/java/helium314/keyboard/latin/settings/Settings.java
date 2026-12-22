@@ -143,6 +143,11 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_GESTURE_FAST_TYPING_COOLDOWN = "gesture_fast_typing_cooldown";
     public static final String PREF_GESTURE_TRAIL_FADEOUT_DURATION = "gesture_trail_fadeout_duration";
     public static final String PREF_SHOW_SETUP_WIZARD_ICON = "show_setup_wizard_icon";
+
+    // Accessibility (custom)
+    public static final String PREF_DWELL_TO_TYPE_ENABLED = "dwell_to_type_enabled";
+    public static final String PREF_DWELL_DURATION_MS = "dwell_duration_ms";
+    public static final String PREF_DWELL_TOLERANCE_PX = "dwell_tolerance_px";
     public static final String PREF_USE_CONTACTS = "use_contacts";
     public static final String PREF_USE_APPS = "use_apps";
     public static final String PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD = "long_press_symbols_for_numpad";

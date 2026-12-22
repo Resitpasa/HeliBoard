@@ -84,6 +84,7 @@
     <string name="show_dpad_key">D-pad key</string>
     <!-- Units abbreviation for the duration (milliseconds) -->
     <string name="abbreviation_unit_milliseconds">%s ms</string>
+    <string name="abbreviation_unit_pixels">%s px</string>
     <!-- Units abbreviation for the duration (minutes) -->
     <string name="abbreviation_unit_minutes">%s min</string>
     <!-- The text that represents the current settings value is the system default -->
@@ -1506,4 +1507,13 @@ New dictionary:
     <string name="custom_theme_deleted">Tema silindi.</string>
     <string name="custom_section_title">Özel Özellikler</string>
     <string name="customization_screen_summary">Tema, animasyon, tuş düzeni, ses, hareket, profil ve yapay zeka ayarları</string>
+
+    <!-- Accessibility / dwell-to-type -->
+    <string name="settings_screen_accessibility">Accessibility</string>
+    <string name="dwell_to_type_title">Dwell to type</string>
+    <string name="dwell_to_type_summary">Type by holding a key still. Disabled while TalkBack or Switch Access is active.</string>
+    <string name="dwell_duration_title">Hold duration</string>
+    <string name="dwell_tolerance_title">Movement tolerance</string>
+    <string name="dwell_suspended_by_system_accessibility_title">Paused by system accessibility</string>
+    <string name="dwell_suspended_by_system_accessibility_summary">Turn off TalkBack touch exploration or Switch Access to use dwell typing.</string>
 </resources>

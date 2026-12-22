@@ -644,4 +644,13 @@
     <string name="ai_key_missing">API anahtarı girilmedi.</string>
     <string name="ai_input_missing">İşlenecek metin yok.</string>
     <string name="ai_empty_response">API boş yanıt verdi.</string>
+
+    <!-- Accessibility / dwell-to-type -->
+    <string name="settings_screen_accessibility">Erişilebilirlik</string>
+    <string name="dwell_to_type_title">Dwell ile yazma</string>
+    <string name="dwell_to_type_summary">Tuşa basılı tutarak yazın. TalkBack veya Switch Access etkinken otomatik duraklar.</string>
+    <string name="dwell_duration_title">Basılı tutma süresi</string>
+    <string name="dwell_tolerance_title">Hareket toleransı</string>
+    <string name="dwell_suspended_by_system_accessibility_title">Sistem erişilebilirliği nedeniyle duraklatıldı</string>
+    <string name="dwell_suspended_by_system_accessibility_summary">Dwell yazmayı kullanmak için TalkBack dokunarak keşfetme veya Switch Access'i kapatın.</string>
 </resources>
