@@ -154,7 +154,7 @@ fun BackupScreen(
         val s = restoreSummary!!
         InfoDialog(
             stringResource(
-                R.string.encrypted_backup_restore_summary,
+                R.string.encrypted_backup_restore_result_summary,
                 s.restoredThemes,
                 s.restoredWords,
                 s.restoredMacros,

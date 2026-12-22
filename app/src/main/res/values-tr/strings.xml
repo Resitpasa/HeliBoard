@@ -652,7 +652,7 @@
     <string name="dwell_duration_title">Basılı tutma süresi</string>
     <string name="dwell_tolerance_title">Hareket toleransı</string>
     <string name="dwell_suspended_by_system_accessibility_title">Sistem erişilebilirliği nedeniyle duraklatıldı</string>
-    <string name="dwell_suspended_by_system_accessibility_summary">Dwell yazmayı kullanmak için TalkBack dokunarak keşfetme veya Switch Access'i kapatın.</string>
+    <string name="dwell_suspended_by_system_accessibility_summary">Dwell yazmayı kullanmak için TalkBack dokunarak keşfetme veya Switch Access\'i kapatın.</string>
 
     <!-- Touch heatmap -->
     <string name="settings_category_heatmap">Isı haritası</string>
@@ -693,7 +693,7 @@
     <string name="encrypted_backup_corrupted">Seçilen dosya bozuk veya geçerli bir .obbackup dosyası değil. Hiçbir ayar değiştirilmedi.</string>
     <string name="encrypted_backup_error">Yedekleme işlemi başarısız: %1$s</string>
     <string name="encrypted_backup_created_summary">Yedek kaydedildi (%1$d tema, %2$d kelime, %3$d makro).</string>
-    <string name="encrypted_backup_restore_summary">Geri yükleme tamamlandı: %1$d tema, %2$d kelime, %3$d makro, %4$d ayar.</string>
+    <string name="encrypted_backup_restore_result_summary">Geri yükleme tamamlandı: %1$d tema, %2$d kelime, %3$d makro, %4$d ayar.</string>
 
     <!-- Battery / Game mode -->
     <string name="settings_screen_performance">Performans</string>

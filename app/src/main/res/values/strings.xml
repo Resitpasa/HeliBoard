@@ -1556,7 +1556,7 @@ New dictionary:
     <string name="encrypted_backup_corrupted">The selected file is corrupted or not a valid .obbackup file. Nothing was changed.</string>
     <string name="encrypted_backup_error">Backup operation failed: %1$s</string>
     <string name="encrypted_backup_created_summary">Backup saved (%1$d themes, %2$d words, %3$d macros).</string>
-    <string name="encrypted_backup_restore_summary">Restore complete: %1$d themes, %2$d words, %3$d macros, %4$d settings.</string>
+    <string name="encrypted_backup_restore_result_summary">Restore complete: %1$d themes, %2$d words, %3$d macros, %4$d settings.</string>
 
     <!-- Battery / Game mode -->
     <string name="settings_screen_performance">Performance</string>
