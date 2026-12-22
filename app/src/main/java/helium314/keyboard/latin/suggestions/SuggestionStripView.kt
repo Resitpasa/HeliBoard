@@ -248,7 +248,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun setSuggestions(suggestions: SuggestedWords, isRtlLanguage: Boolean) {
         clear()
         setRtl(isRtlLanguage)
-        suggestedWords = suggestions
+        val ime = helium314.keyboard.latin.utils.customization.LatinImeBridge.getIme()
+        val sensitive = helium314.keyboard.latin.utils.customization.LatinImeBridge.isCurrentFieldSensitive()
+        val before = if (sensitive) "" else runCatching { ime?.currentInputConnection?.getTextBeforeCursor(256, 0)?.toString().orEmpty() }.getOrDefault("")
+        val phrases = if (suggestions.isPrediction && !sensitive) {
+            helium314.keyboard.latin.suggestions.MultiWordPredictor.predict(context, before.trim().split(Regex("\\s+")), false)
+        } else emptyList()
+        suggestedWords = if (phrases.isEmpty()) suggestions else SuggestedWords(
+            (suggestions.suggestedWordInfoList + phrases.map { phrase ->
+                SuggestedWordInfo(phrase, before, 100, SuggestedWordInfo.KIND_PREDICTION,
+                    Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX,
+                    SuggestedWordInfo.NOT_A_CONFIDENCE)
+            }).take(context.prefs().getInt(Settings.PREF_PREDICTION_CANDIDATES, Defaults.PREF_PREDICTION_CANDIDATES).coerceIn(1, 8)),
+            suggestions.rawSuggestions, suggestions.typedWordInfo, suggestions.typedWordValid,
+            suggestions.willAutoCorrect, suggestions.isObsoleteSuggestions, suggestions.inputStyle,
+            suggestions.sequenceNumber,
+        )
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )

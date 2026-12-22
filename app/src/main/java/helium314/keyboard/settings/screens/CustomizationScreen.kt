@@ -45,6 +45,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.ai.AiAssistantClient
 import helium314.keyboard.latin.ai.AiRequestHistory
 import helium314.keyboard.latin.ai.MacroPaletteActivity
+import helium314.keyboard.latin.ai.LiveTranslationManager
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.customization.AiConfigAgent
@@ -440,6 +441,31 @@ fun CustomizationScreen(
                     SubHeader("AI ile Otomatik Tema Oluştur")
                     AiThemeCreatorBox(ctx, "AI ile Tema Oluştur ve Uygula")
                 }
+
+                CollapsibleSection(
+                    key = "translation_prediction",
+                    title = "Anlık Çeviri ve Sonraki Kelime Tahmini",
+                    description = "Çeviri anahtarı güvenli depoda saklanır; yerel tahmin öğrenmesi gizli alanlarda kapalıdır.",
+                    defaultExpanded = false,
+                ) {
+                    TogglePref("Anlık çeviriyi etkinleştir", "Çeviri özelliğini açar.", Settings.PREF_LIVE_TRANSLATION_ENABLED, Defaults.PREF_LIVE_TRANSLATION_ENABLED)
+                    TextPref("Kaynak dil (auto = otomatik algıla)", "Örnek: auto, tr, en", Settings.PREF_TRANSLATION_SOURCE_LANGUAGE, Defaults.PREF_TRANSLATION_SOURCE_LANGUAGE)
+                    TextPref("Hedef dil", "Örnek: en, tr, de", Settings.PREF_TRANSLATION_TARGET_LANGUAGE, Defaults.PREF_TRANSLATION_TARGET_LANGUAGE)
+                    TogglePref("Çeviri önbelleği", "Sınırlı bellek içi önbellek kullanır.", Settings.PREF_TRANSLATION_CACHE_ENABLED, Defaults.PREF_TRANSLATION_CACHE_ENABLED)
+                    TogglePref("Çeviriyle değiştir (kapalıysa yanına ekle)", "Çeviri sonucu metni değiştirir veya eklenir.", Settings.PREF_TRANSLATION_REPLACE_MODE, Defaults.PREF_TRANSLATION_REPLACE_MODE)
+                    TranslationApiKeyEditor(ctx)
+                    TogglePref("Çoklu kelime tahmini", "Önceki kelimelere göre yerel n-gram tahminleri üretir.", Settings.PREF_MULTIWORD_PREDICTION_ENABLED, Defaults.PREF_MULTIWORD_PREDICTION_ENABLED)
+                    IntField("Tahmin adedi (1–8)", Settings.PREF_PREDICTION_CANDIDATES, Defaults.PREF_PREDICTION_CANDIDATES)
+                    IntField("Bağlam penceresi (1–8)", Settings.PREF_PREDICTION_CONTEXT_WINDOW, Defaults.PREF_PREDICTION_CONTEXT_WINDOW)
+                    TogglePref("Kabul edilen kelimelerden öğren", "Şifre ve sayısal alanlarda öğrenme yapılmaz.", Settings.PREF_PREDICTION_LEARNING_ENABLED, Defaults.PREF_PREDICTION_LEARNING_ENABLED)
+                }
+
+                CollapsibleSection(
+                    key = "local_backup",
+                    title = "Yedekleme ve Geri Yükleme",
+                    description = "Ayarlar ve özel temalar yerel JSON dosyasında saklanır. API anahtarı/token içermez.",
+                    defaultExpanded = false,
+                ) { LocalBackupControls(ctx) }
 
                 Spacer(Modifier.height(16.dp))
             }
@@ -905,6 +931,64 @@ private fun actionLabel(action: String): String = when (action) {
     GestureAction.HOME -> "Satır başı"
     GestureAction.END -> "Satır sonu"
     else -> action
+}
+
+@Composable
+private fun LocalBackupControls(ctx: android.content.Context) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Button(enabled = !busy, onClick = {
+        busy = true
+        scope.launch {
+            status = runCatching { "Yedek kaydedildi: ${helium314.keyboard.latin.utils.customization.LocalBackupManager.save(ctx).absolutePath}" }
+                .getOrElse { "Yedekleme başarısız: ${it.message}" }
+            busy = false
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text("Yerel Yedeğe Kaydet") }
+    OutlinedButton(enabled = !busy && helium314.keyboard.latin.utils.customization.LocalBackupManager.backupExists(), onClick = {
+        busy = true
+        scope.launch {
+            status = runCatching {
+                val result = helium314.keyboard.latin.utils.customization.LocalBackupManager.restoreFromDisk(ctx)
+                "${result.restoredPreferences} ayar ve ${result.restoredThemes} tema geri yüklendi."
+            }.getOrElse { "Geri yükleme başarısız: ${it.message}" }
+            busy = false
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text("Yerel Yedekten Geri Yükle") }
+    OutlinedButton(enabled = !busy, onClick = {
+        busy = true
+        scope.launch {
+            status = runCatching {
+                val result = helium314.keyboard.latin.utils.customization.LocalBackupManager.loadDefaultProfile(ctx)
+                "Varsayılan profil yüklendi (${result.restoredPreferences} ayar)."
+            }.getOrElse { "Profil yüklenemedi: ${it.message}" }
+            busy = false
+        }
+    }, modifier = Modifier.fillMaxWidth()) { Text("Varsayılan Profili Yükle") }
+    Text("Dosya: ${helium314.keyboard.latin.utils.customization.LocalBackupManager.BACKUP_PATH}", style = MaterialTheme.typography.bodySmall)
+    if (status.isNotBlank()) Text(status)
+}
+
+@Composable
+private fun TranslationApiKeyEditor(ctx: android.content.Context) {
+    var value by remember { mutableStateOf("") }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { value = it },
+        label = { Text("Çeviri API anahtarı (güvenli depoda)") },
+        visualTransformation = PasswordVisualTransformation(),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row {
+        Button(onClick = {
+            LiveTranslationManager.setApiKey(ctx, value)
+            value = ""
+            Toast.makeText(ctx, "Çeviri anahtarı güvenli depoya kaydedildi.", Toast.LENGTH_SHORT).show()
+        }) { Text("Anahtarı güvenle kaydet") }
+        OutlinedButton(onClick = { LiveTranslationManager.clearApiKey(ctx); value = "" }) { Text("Temizle") }
+    }
 }
 
 @Composable

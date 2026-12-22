@@ -14,6 +14,7 @@ import helium314.keyboard.latin.utils.LayoutUtilsCustom
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.customization.CustomizationManager
+import helium314.keyboard.latin.utils.customization.LocalBackupManager
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,39 @@ class App : Application() {
             scope.launch { Defaults.initDynamicDefaults(ctx) }
         )
         runBlocking { jobs.joinAll() } // word should be finished before anything else is started
+
+        prefs().registerOnSharedPreferenceChangeListener { _, _ ->
+            scope.launch(Dispatchers.IO) { runCatching { LocalBackupManager.save(this@App) } }
+        }
+
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var started = 0
+            override fun onActivityStarted(activity: android.app.Activity) {
+                started++
+                if (started == 1 && LocalBackupManager.shouldSuggestRestore(this@App)) {
+                    LocalBackupManager.markRestorePrompted(this@App)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        android.app.AlertDialog.Builder(activity)
+                            .setTitle("Yerel yedek bulundu")
+                            .setMessage("Ayarlar boş görünüyor. Yerel yedekten geri yüklensin mi?")
+                            .setPositiveButton("Geri Yükle") { _, _ -> scope.launch(Dispatchers.IO) {
+                                runCatching { LocalBackupManager.restoreFromDisk(this@App) }
+                            } }
+                            .setNegativeButton("Şimdi Değil", null)
+                            .show()
+                    }
+                }
+            }
+            override fun onActivityStopped(activity: android.app.Activity) {
+                started = (started - 1).coerceAtLeast(0)
+                if (started == 0) scope.launch(Dispatchers.IO) { runCatching { LocalBackupManager.save(this@App) } }
+            }
+            override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
 
         scope.launch { // do some uncritical work in background for faster startup
             SupportedEmojis.load(this@App)

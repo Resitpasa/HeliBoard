@@ -129,12 +129,34 @@ object AiAssistantClient {
         result
     }
 
+    suspend fun requestWithKey(context: Context, apiKey: String, systemPrompt: String, inputText: String, operation: String, timeoutMs: Int): Result = withContext(Dispatchers.IO) {
+        val prefs = context.prefs()
+        val result = request(
+            ConnectionConfig(
+                prefs.getString(Settings.PREF_AI_API_URL, Defaults.PREF_AI_API_URL).orEmpty(),
+                prefs.getString(Settings.PREF_AI_MODEL, Defaults.PREF_AI_MODEL).orEmpty(),
+                apiKey,
+                0f,
+                512,
+            ),
+            systemPrompt,
+            inputText,
+            jsonMode = false,
+            cancellationJob = currentCoroutineContext()[Job],
+            timeoutMs = timeoutMs,
+        )
+        currentCoroutineContext().ensureActive()
+        AiRequestHistory.add(context, result, operation, result.estimatedTokens)
+        result
+    }
+
     private fun request(
         config: ConnectionConfig,
         systemPrompt: String,
         inputText: String,
         jsonMode: Boolean,
         cancellationJob: Job?,
+        timeoutMs: Int = 45_000,
     ): Result {
         val startTime = SystemClock.elapsedRealtime()
         val endpoint = normalizeEndpoint(config.apiUrl)
@@ -157,10 +179,10 @@ object AiAssistantClient {
         if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
 
         return try {
-            val first = execute(endpoint, apiKey, payload, cancellationJob)
+            val first = execute(endpoint, apiKey, payload, cancellationJob, timeoutMs)
             val final = if (jsonMode && (first.httpCode == 400 || first.httpCode == 422)) {
                 payload.remove("response_format")
-                execute(endpoint, apiKey, payload, cancellationJob).copy(responseFormatSupported = false)
+                execute(endpoint, apiKey, payload, cancellationJob, timeoutMs).copy(responseFormatSupported = false)
             } else if (jsonMode) {
                 first.copy(responseFormatSupported = when (first.httpCode) {
                     400, 422 -> false
@@ -185,7 +207,7 @@ object AiAssistantClient {
         ((system.length + input.length + output.length + 3) / 4).coerceAtLeast(1)
 
     @OptIn(InternalCoroutinesApi::class)
-    private fun execute(endpoint: String, apiKey: String, payload: JSONObject, cancellationJob: Job?): Result {
+    private fun execute(endpoint: String, apiKey: String, payload: JSONObject, cancellationJob: Job?, timeoutMs: Int): Result {
         var connection: HttpURLConnection? = null
         val connectionRef = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>()
         val cancellationHandle = cancellationJob?.invokeOnCompletion(onCancelling = true, invokeImmediately = true) { cause ->
@@ -195,8 +217,8 @@ object AiAssistantClient {
             cancellationJob?.ensureActive()
             connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15_000
-                readTimeout = 45_000
+                connectTimeout = timeoutMs.coerceIn(1_000, 60_000)
+                readTimeout = timeoutMs.coerceIn(1_000, 60_000)
                 doOutput = true
                 instanceFollowRedirects = false
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")

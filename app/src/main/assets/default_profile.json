@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "profileName": "HeliBoard Türkçe Güvenli Varsayılan Profil",
+  "preferences": {
+    "ai_enabled": { "type": "boolean", "value": false },
+    "ai_api_url": { "type": "string", "value": "https://api.openai.com/v1/chat/completions" },
+    "ai_model": { "type": "string", "value": "gpt-4o-mini" },
+    "ai_system_prompt": { "type": "string", "value": "Yararlı bir yazı asistanısın." },
+    "ai_temperature": { "type": "float", "value": 0.4 },
+    "ai_max_tokens": { "type": "int", "value": 1536 },
+    "keyboard_animations_enabled": { "type": "boolean", "value": false },
+    "animated_background_enabled": { "type": "boolean", "value": false },
+    "key_rgb_enabled": { "type": "boolean", "value": false },
+    "keyboard_total_height": { "type": "int", "value": 100 },
+    "key_shape": { "type": "string", "value": "rounded" },
+    "suggestion_bar_visible": { "type": "boolean", "value": true }
+  },
+  "customThemes": []
+}

@@ -1371,6 +1371,13 @@ public class LatinIME extends InputMethodService implements
     // interface
     @Override
     public void pickSuggestionManually(SuggestedWordInfo suggestionInfo) {
+        if (suggestionInfo != null && suggestionInfo.isKindOf(SuggestedWordInfo.KIND_PREDICTION)) {
+            boolean sensitive = helium314.keyboard.latin.utils.customization.LatinImeBridge.INSTANCE.isCurrentFieldSensitive();
+            CharSequence before = sensitive || getCurrentInputConnection() == null ? "" : getCurrentInputConnection().getTextBeforeCursor(256, 0);
+            helium314.keyboard.latin.suggestions.MultiWordPredictor.INSTANCE.recordAcceptedWord(
+                    this, before == null ? java.util.Collections.emptyList() : java.util.Arrays.asList(before.toString().trim().split("\\s+")),
+                    suggestionInfo.word, sensitive);
+        }
         InputTransaction completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.getCurrent(), suggestionInfo, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);

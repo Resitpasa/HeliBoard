@@ -229,6 +229,15 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_AI_TEMPERATURE = "ai_temperature";
     public static final String PREF_AI_MAX_TOKENS = "ai_max_tokens";
     public static final String PREF_AI_LAST_PROMPT_TEMPLATE = "ai_last_prompt_template";
+    public static final String PREF_LIVE_TRANSLATION_ENABLED = "live_translation_enabled";
+    public static final String PREF_TRANSLATION_SOURCE_LANGUAGE = "translation_source_language";
+    public static final String PREF_TRANSLATION_TARGET_LANGUAGE = "translation_target_language";
+    public static final String PREF_TRANSLATION_REPLACE_MODE = "translation_replace_mode";
+    public static final String PREF_TRANSLATION_CACHE_ENABLED = "translation_cache_enabled";
+    public static final String PREF_MULTIWORD_PREDICTION_ENABLED = "multiword_prediction_enabled";
+    public static final String PREF_PREDICTION_CANDIDATES = "prediction_candidates";
+    public static final String PREF_PREDICTION_CONTEXT_WINDOW = "prediction_context_window";
+    public static final String PREF_PREDICTION_LEARNING_ENABLED = "prediction_learning_enabled";
 
     public static final String PREF_MACROS_JSON = "macros_json";
 

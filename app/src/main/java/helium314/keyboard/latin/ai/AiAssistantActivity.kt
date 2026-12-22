@@ -100,7 +100,11 @@ private fun AiPanel(initialInput: String, onClose: () -> Unit) {
         error = null
         activeJob = scope.launch {
             try {
-                val res = AiAssistantClient.run(context, prompt, inputText)
+                val res = if (action == AiAction.TRANSLATE) {
+                    val translated = LiveTranslationManager.translate(context, inputText)
+                    val replace = prefs.getBoolean(Settings.PREF_TRANSLATION_REPLACE_MODE, Defaults.PREF_TRANSLATION_REPLACE_MODE)
+                    AiAssistantClient.Result(true, if (replace) translated else "$inputText\n$translated", null)
+                } else AiAssistantClient.run(context, prompt, inputText)
                 if (res.ok) output = res.text else error = res.error ?: context.getString(R.string.ai_error_generic)
             } catch (cancel: CancellationException) {
                 error = "İstek iptal edildi."

@@ -232,6 +232,15 @@ object Defaults {
     const val PREF_AI_TEMPERATURE = 0.4f
     const val PREF_AI_MAX_TOKENS = 1536
     const val PREF_AI_LAST_PROMPT_TEMPLATE = "proofread"
+    const val PREF_LIVE_TRANSLATION_ENABLED = false
+    const val PREF_TRANSLATION_SOURCE_LANGUAGE = "auto"
+    const val PREF_TRANSLATION_TARGET_LANGUAGE = "en"
+    const val PREF_TRANSLATION_REPLACE_MODE = true
+    const val PREF_TRANSLATION_CACHE_ENABLED = true
+    const val PREF_MULTIWORD_PREDICTION_ENABLED = false
+    const val PREF_PREDICTION_CANDIDATES = 3
+    const val PREF_PREDICTION_CONTEXT_WINDOW = 3
+    const val PREF_PREDICTION_LEARNING_ENABLED = true
 
     const val PREF_MACROS_JSON = "[]"
 
