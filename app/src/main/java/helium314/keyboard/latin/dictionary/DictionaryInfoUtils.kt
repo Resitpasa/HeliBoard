@@ -90,8 +90,15 @@ object DictionaryInfoUtils {
     }
 
     /** Helper method to the list of non-empty cache directories, one for each distinct locale. */
-    fun getCacheDirectories(context: Context) = File(getWordListCacheDirectory(context)).listFiles()
-        ?.filter { it.isDirectory && !it.list().isNullOrEmpty() }.orEmpty()
+    fun getCacheDirectories(context: Context): List<File> {
+        val root = File(getWordListCacheDirectory(context))
+        if (!root.exists() && !root.mkdirs()) {
+            Log.w(TAG, "Could not create dict cache root ${root.absolutePath}")
+            return emptyList()
+        }
+        if (!root.isDirectory) return emptyList()
+        return root.listFiles()?.filter { it.isDirectory && !it.list().isNullOrEmpty() }.orEmpty()
+    }
 
     /** Find out the cache directory associated with a specific locale. */
     fun getCacheDirectoryForLocale(locale: Locale, context: Context): String? {
@@ -99,7 +106,11 @@ object DictionaryInfoUtils {
         val absoluteDirectoryName = getWordListCacheDirectory(context) + File.separator + relativeDirectoryName
         val directory = File(absoluteDirectoryName)
         if (!directory.exists() && !directory.mkdirs()) {
-            Log.e(TAG, "Could not create the directory for locale $locale")
+            Log.w(TAG, "Could not create the directory for locale $locale: $absoluteDirectoryName")
+            return null
+        }
+        if (!directory.exists() || !directory.isDirectory) {
+            Log.w(TAG, "Dict cache directory not available for locale $locale: $absoluteDirectoryName")
             return null
         }
         return absoluteDirectoryName

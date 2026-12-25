@@ -22,12 +22,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.File
 
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
         app = this
         val ctx: Context = this
+        ensureAppDirs(ctx)
         DebugFlags.init(this) // needed by several other inits, so do it first
 
         val scope = CoroutineScope(Dispatchers.Default)
@@ -96,6 +98,22 @@ class App : Application() {
     }
 
     companion object {
+        private fun ensureAppDirs(context: Context) {
+            val dirs = listOfNotNull(
+                context.filesDir,
+                context.cacheDir,
+                context.codeCacheDir,
+                context.getDatabasePath("heliboard.db").parentFile,
+                File(context.applicationInfo.dataDir, "shared_prefs"),
+                File(context.applicationInfo.dataDir, "no_backup"),
+            )
+            dirs.forEach { dir ->
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Log.w("App", "failed to create dir: ${dir.absolutePath}")
+                }
+            }
+        }
+
         // used so JniUtils can access application once
         private var app: App? = null
         fun getApp(): App? {

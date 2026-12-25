@@ -50,8 +50,14 @@ class ClipboardHistoryManager(
     fun onCreate() {
         clipboardManager = latinIME.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager.addPrimaryClipChangedListener(this)
-        clipboardDao = ClipboardDao.getInstance(latinIME)
-        if (latinIME.mSettings.current.mClipboardHistoryEnabled)
+        try {
+            latinIME.getDatabasePath(helium314.keyboard.latin.database.Database.NAME).parentFile?.mkdirs()
+            clipboardDao = ClipboardDao.getInstance(latinIME)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Clipboard history disabled: could not init database", e)
+            clipboardDao = null
+        }
+        if (clipboardDao != null && latinIME.mSettings.current.mClipboardHistoryEnabled)
             fetchPrimaryClip()
     }
 

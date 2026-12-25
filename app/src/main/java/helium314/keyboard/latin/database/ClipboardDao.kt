@@ -277,9 +277,18 @@ class ClipboardDao private constructor(private val db: Database) {
         fun getInstance(context: Context): ClipboardDao? {
             if (instance == null)
                 try {
+                    context.getDatabasePath(Database.NAME).parentFile?.mkdirs()
+                    val filesDir = context.filesDir ?: return null
+                    if (!filesDir.exists() && !filesDir.mkdirs()) {
+                        Log.e(TAG, "can't create filesDir for clipboard")
+                        return null
+                    }
+                    clipFilesDir = File(filesDir, "clipboard")
+                    if (!clipFilesDir.exists() && !clipFilesDir.mkdirs()) {
+                        Log.e(TAG, "can't create clipboard dir")
+                        return null
+                    }
                     instance = ClipboardDao(Database.getInstance(context))
-                    clipFilesDir = File(context.filesDir, "clipboard")
-                    clipFilesDir.mkdirs()
                     instance?.cleanupFiles(context.prefs())
                 } catch (e: Throwable) {
                     Log.e(TAG, "can't create ClipboardDao", e)
